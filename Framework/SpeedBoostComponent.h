@@ -16,7 +16,8 @@ public:
 		WallClimb,  // 壁のぼり
 		BreakWall,  // 壁破壊
 		Dive,        // 急降下
-		AirRun      // 空中走行
+		AirRun,      // 空中走行
+		LedgeHang   // 空中走行1マス
 	};
 
 	static constexpr int MaxAbilityStack = 10;
@@ -220,18 +221,18 @@ private:
 	// 各スタック数で使用できる能力を保存する
 	// 行がスタック数
 	// 列は壁のぼり、壁破壊、急降下、空中走行
-		std::array<std::array<bool, 4>, 10> abilitySettings =
+		std::array<std::array<bool, 5>, 10> abilitySettings =
 	{ {
-		{ true,  false, false, false }, // 1スタック
-		{ true,  true,  false, false }, // 2スタック
-		{ true,  true,  true,  false },
-		{ true,  true,  true,  false },// 3スタック
-		{ true,  true,  true,  false },
-		{ true,  true,  true,  false },
-		{ true,  true,  true,  false },
-		{ true,  true,  true,  false },
-		{ true,  true,  true,  false },
-		{ true,  true,  true,  false }
+		{ true,  false, false, false ,false}, // 1スタック
+		{ true,  true,  false, false ,false}, // 2スタック
+		{ true,  true,  true,  false ,false},
+		{ true,  true,  true,  false ,false},
+		{ true,  true,  true,  false ,false},
+		{ true,  true,  true,  false ,false},
+		{ true,  true,  true,  false ,false},
+		{ true,  true,  true,  false ,false},
+		{ true,  true,  true,  false ,false},
+		{ true,  true,  true,  false ,false}
 
 	} };
 };

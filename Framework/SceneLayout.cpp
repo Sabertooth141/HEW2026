@@ -111,6 +111,12 @@ SceneLayout::Result SceneLayout::Save(const Scene& scene, const std::string& sce
 			// ジャンプ力を保存
 			playerSettings["maxJumpHeight"] = Round3(player->maxJumpHeight);
 			playerSettings["jumpToApexTime"] = Round3(player->jumpToApexTime);
+			// 重力を保存
+			if (const Rigidbody2DComponent* rb =
+				obj.GetComponent<Rigidbody2DComponent>())
+			{
+				playerSettings["gravity"] = Round3(rb->GetGravity());
+			}
 
 			// 横慣性を保存
 			playerSettings["horizontalInertia"] = Round3(player->horizontalInertia);
@@ -151,7 +157,8 @@ playerSettings["maxFallSpeed"] = Round3(player->maxFallSpeed);
 					SpeedBoostComponent::BoostAbility::WallClimb,
 					SpeedBoostComponent::BoostAbility::BreakWall,
 					SpeedBoostComponent::BoostAbility::Dive,
-					SpeedBoostComponent::BoostAbility::AirRun
+					SpeedBoostComponent::BoostAbility::AirRun,
+					SpeedBoostComponent::BoostAbility::LedgeHang
 				};
 
 				playerSettings["abilities"] =
@@ -459,6 +466,18 @@ SceneLayout::Result SceneLayout::Load(Scene& scene, const std::string& sceneName
 				// 読み込んだ設定からジャンプ速度と重力を再計算
 				player->UpdateJumpSettings();
 				
+				// 保存されていた重力を復元
+				const auto gravityIt = playerSettingsIt->find("gravity");
+
+				if (gravityIt != playerSettingsIt->end() &&
+					gravityIt->is_number())
+				{
+					if (Rigidbody2DComponent* rb =
+						obj->GetComponent<Rigidbody2DComponent>())
+					{
+						rb->SetGravity(gravityIt->get<float>());
+					}
+				}
 
 				// 加速能力の設定を復元
 				if (SpeedBoostComponent* speedBoost =
@@ -487,13 +506,16 @@ SceneLayout::Result SceneLayout::Load(Scene& scene, const std::string& sceneName
 						}
 					}
 
+
 					const SpeedBoostComponent::BoostAbility abilityList[] =
 					{
 						SpeedBoostComponent::BoostAbility::WallClimb,
 						SpeedBoostComponent::BoostAbility::BreakWall,
 						SpeedBoostComponent::BoostAbility::Dive,
-						SpeedBoostComponent::BoostAbility::AirRun
+						SpeedBoostComponent::BoostAbility::AirRun,
+						SpeedBoostComponent::BoostAbility::LedgeHang
 					};
+
 
 					const auto abilitiesIt =
 						playerSettingsIt->find("abilities");
@@ -519,7 +541,8 @@ SceneLayout::Result SceneLayout::Load(Scene& scene, const std::string& sceneName
 
 							// 各能力のON/OFFを復元
 							for (int abilityIndex = 0;
-								abilityIndex < 4;
+								abilityIndex < 5 &&
+								abilityIndex < static_cast<int>(stackAbilities.size());
 								++abilityIndex)
 							{
 								if (stackAbilities[abilityIndex].is_boolean())

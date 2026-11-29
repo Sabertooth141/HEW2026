@@ -656,7 +656,8 @@ void EditorUI::DrawInspector(Scene& scene)
 					"壁のぼり",
 					"壁破壊",
 					"急降下",
-					"空中走行"
+					"空中走行",
+					"空中歩行１マス"
 				};
 
 				const SpeedBoostComponent::BoostAbility abilities[] =
@@ -664,7 +665,8 @@ void EditorUI::DrawInspector(Scene& scene)
 					SpeedBoostComponent::BoostAbility::WallClimb,//壁のぼり
 					SpeedBoostComponent::BoostAbility::BreakWall,//壁破壊
 					SpeedBoostComponent::BoostAbility::Dive,//急降下
-					SpeedBoostComponent::BoostAbility::AirRun
+					SpeedBoostComponent::BoostAbility::AirRun,
+					SpeedBoostComponent::BoostAbility::LedgeHang
 				};
 
 				for (int stack = 1; stack <= SpeedBoostComponent::MaxAbilityStack; ++stack)

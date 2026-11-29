@@ -340,8 +340,10 @@ void PlayerController::HandleDash()
 		return;
 	}
 
-	// Zキーを離したらダッシュ終了
-	if (!keyboard->KeyIsPressed('Z'))
+	// ZキーとShiftキーの両方を離したら壁登り終了
+	if (keyboard == nullptr ||
+		(!keyboard->KeyIsPressed('Z') &&
+			!keyboard->KeyIsPressed(VK_SHIFT)))
 	{
 		if (isDashing)
 		{
@@ -363,8 +365,9 @@ void PlayerController::HandleDash()
 		return;
 	}
 
-	// Zキーを押した瞬間だけ開始判定
-	if (keyboard->KeyIsTriggered('Z'))
+	// ZキーまたはShiftキーを押した瞬間だけ開始判定
+	if (keyboard->KeyIsTriggered('Z') ||
+		keyboard->KeyIsTriggered(VK_SHIFT))
 	{
 		// 地上でなければ開始できない
 		if (!isGrounded)
@@ -1690,6 +1693,12 @@ void PlayerController::HandleJump(float deltaTime)
 		keyboard->KeyIsTriggered(VK_UP)))
 	{
 		{
+			// ダッシュ中のジャンプでスタミナを消費
+			if (isDashing && stamina != nullptr)
+			{
+				stamina->Consume(stamina->dashJumpCost);
+			}
+
 			DirectX::XMFLOAT2 velocity = rb->GetVelocity();
 			velocity.y = jumpPower;
 
@@ -1798,13 +1807,31 @@ void PlayerController::OnCollisionExit2D(const GameObject& other)
 			collisionNormal = { 0.f, 0.f };
 		}
 
+
 		// 最後の足場から離れたときだけ猶予走行を開始
 		if (wasGrounded && !isGrounded && !isLedgeGraceRunning)
 		{
 			const DirectX::XMFLOAT2 velocity = rb->GetVelocity();
 
-			// ジャンプ上昇中ではない場合に開始
-			if (velocity.y <= 0.f && inputX != 0.f)
+			float graceLimit = 0.f;
+
+			// 空中走行能力があれば256、足場端での高さ維持なら64
+			if (speedBoost != nullptr)
+			{
+				if (speedBoost->HasAbility(
+					SpeedBoostComponent::BoostAbility::AirRun))
+				{
+					graceLimit = 256.f;
+				}
+				else if (speedBoost->HasAbility(
+					SpeedBoostComponent::BoostAbility::LedgeHang))
+				{
+					graceLimit = 64.f;
+				}
+			}
+
+			// 能力を持っていて、ジャンプ上昇中ではない場合だけ開始
+			if (graceLimit > 0.f && velocity.y <= 0.f && inputX != 0.f)
 			{
 				const auto position = owner->GetTransform()->GetPosition();
 
@@ -1813,22 +1840,14 @@ void PlayerController::OnCollisionExit2D(const GameObject& other)
 
 				// 足場から飛び出した方向を記録
 				ledgeGraceDirection = inputX;
-
-				// 空中走行能力が有効ならそっちを優先、通常時は
-				ledgeGraceLimit = 64.f;
-
-				if (speedBoost != nullptr &&
-					speedBoost->HasAbility(
-						SpeedBoostComponent::BoostAbility::AirRun))
-				{
-					ledgeGraceLimit = 256.f;
-				}
+				ledgeGraceLimit = graceLimit;
 
 				isLedgeGraceRunning = true;
 				coyoteTimer = 0.f;
 				hasUsedAirRunJump = false;
 			}
 		}
+
 	}
 }
 
@@ -1957,9 +1976,10 @@ void PlayerController::HandleAutoWallClimb(float deltaTime)
 		return;
 	}
 
-	// Zを離したら壁登り終了
+	// ZキーとShiftキーの両方を離したら壁登り終了
 	if (keyboard == nullptr ||
-		!keyboard->KeyIsPressed('Z'))
+		(!keyboard->KeyIsPressed('Z') &&
+			!keyboard->KeyIsPressed(VK_SHIFT)))
 	{
 		isAutoWallClimbing = false;
 		rb->SetGravity(normalGravity);
