@@ -19,7 +19,7 @@
 #include "OneWayPlatformLayoutComponent.h"
 #include "PlayerAudioComponent.h"
 #include "WarpComponent.h"
-
+#include "StaminaComponent.h"
 void RegisterPrefabs()
 {
 	// player
@@ -31,8 +31,15 @@ void RegisterPrefabs()
 		auto& playerRb = object.AddComponent<Rigidbody2DComponent>(*object.GetTransform(), 1.f);
 		playerRb.SetFreezeRotation(true);
 		playerRb.SetGravity(800.f);
-		object.AddComponent<BoxCollider2D>(
-			DirectX::XMFLOAT2(0.3f, 0.4f), DirectX::XMFLOAT2(0.f, 0.f), false, *object.GetTransform());
+		auto& playerCollider = object.AddComponent<BoxCollider2D>(
+			DirectX::XMFLOAT2(24.f, 32.f),
+			DirectX::XMFLOAT2(0.f, 0.f),
+			false,
+			*object.GetTransform()
+		);
+
+		// プレイヤーのコライダーにはTransformのスケールを適用しない
+		playerCollider.SetIgnoreTransformScale(true);
 
 		// animation
 		auto& anim = object.AddComponent<AnimatorComponent>(object.GetRenderer());
@@ -85,6 +92,8 @@ void RegisterPrefabs()
 		//加速
 		object.AddComponent<SpeedBoostComponent>();
 
+		//スタミナ管理
+		object.AddComponent<StaminaComponent>();
 		//プレイヤーのSE管理
 		object.AddComponent<PlayerAudioComponent>();
 

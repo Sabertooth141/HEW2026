@@ -212,6 +212,7 @@
     <ClCompile Include="WaveData.cpp" />
     <ClCompile Include="Window.cpp" />
     <ClCompile Include="WinMain.cpp" />
+    <ClCompile Include="StaminaComponent.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="AnimationSystem.h" />
@@ -298,6 +299,7 @@
     <ClInclude Include="BreakableLayoutComponent.h" />
     <ClInclude Include="BreakableObjectComponent.h" />
     <ClInclude Include="OneWayPlatformLayoutComponent.h" />
+    <ClInclude Include="StaminaComponent.h" />
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="ColorPixelShader.hlsl">

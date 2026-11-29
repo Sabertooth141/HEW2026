@@ -2,6 +2,7 @@
 #include <unordered_map>
 #include "MonoBehavior.h"
 #include "SpeedBoostComponent.h"
+#include "StaminaComponent.h"
 
 class Rigidbody2DComponent;
 class AnimatorComponent;
@@ -44,7 +45,9 @@ public:
 	float moveSpeed = 300.f;
 	float maxHP = 100.f;
 	float invulnerabilityDuration = 1.f;
-
+	float WalllockedPower = 500; //壁キックようの数値
+	// スライディング中のコライダーの高さ
+	float slideColliderHeight = 25.6f;
 	float dashSpeedMultiplier=1.5f; //ダッシュの倍率
 
 	//横方向の慣性
@@ -84,6 +87,26 @@ void UpdateJumpSettings();
 			:0.0f;
 	}
 
+	// スライド継続時間
+	float slideDuration = 0.35f;
+
+	// スライド速度
+	float slideSpeed = 700.f;
+
+	// コヨーテタイム
+	float coyoteTime = 0.5f;
+
+	// 壁のぼり速度倍率
+	float wallClimbSpeedMultiplier = 1.0f;
+
+	// 壁キックの角度
+	float wallKickAngle = 45.0f;
+
+	// スライド速度倍率（現在のダッシュ速度に対する倍率）
+	float slideSpeedMultiplier = 1.0f;
+
+	float maxFallSpeed = 1200.f;
+
 private:
 
 	enum class MovementMode
@@ -91,7 +114,7 @@ private:
 		Normal, // 通常移動
 		Loop    // ループ移動
 	};
-
+	StaminaComponent* stamina = nullptr;
 	MovementMode movementMode = MovementMode::Normal;
 	void HandleLoopMovement(float deltaTime);
 
@@ -101,7 +124,7 @@ private:
 	void HandleJump(float deltaTime);      // ジャンプ処理
 	void Respawn();
 	void HandleDash();
-
+	void HandleAutoWallClimb(float deltaTime);
 	// スライド
 	void HandleSlideInput();
 	void HandleSlideMovement(float deltaTime);
@@ -115,17 +138,21 @@ private:
 
 	bool isDashing = false;//ダッシュ中か調べる
 
+	// 自動壁登り中か
+	bool isAutoWallClimbing = false;
+
+	// 壁登り中の壁の向き
+	float autoWallClimbWallNormalX = 0.f;
+
 	// スライド中か
 	bool isSliding = false;
 
 	// スライドの残り時間
 	float slideTimer = 0.f;
 
-	// スライド継続時間
-	float slideDuration = 0.35f;
 
-	// スライド速度
-	float slideSpeed = 700.f;
+
+	
 
 	// スライドする方向
 	float slideDirection = 1.f;
@@ -144,8 +171,7 @@ private:
 	// 入力がないときも最後に向いていた方向を保つ。
 	bool isFacingRight = true;
 
-	// コヨーテタイム
-	float coyoteTime = 0.5f;
+
 	float coyoteTimer = 0.f;
 
 
@@ -155,6 +181,8 @@ private:
 	float ledgeGraceLimit = 64.f;
 	float ledgeGraceDirection = 0.f;
 
+
+	bool HasHeadroomForNormalCollider();
 	
 
 	// トゲに触れて死亡しているか
