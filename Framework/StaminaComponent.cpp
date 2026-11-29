@@ -18,7 +18,7 @@ void StaminaComponent::Update(float deltaTime)
             dashDepleted = true;
         }
     }
-    else
+    else if (isRecoveryEnabled)
     {
         // ダッシュしていない間は回復
         currentStamina += recoveryPerSecond * deltaTime;

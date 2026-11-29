@@ -215,6 +215,7 @@
     <ClCompile Include="StaminaComponent.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="AccelerationDeviceComponent.h" />
     <ClInclude Include="AnimationSystem.h" />
     <ClInclude Include="AnimatorComponent.h" />
     <ClInclude Include="App.h" />
@@ -232,11 +233,13 @@
     <ClInclude Include="EditorUI.h" />
     <ClInclude Include="GameContext.h" />
     <ClInclude Include="GameScene.h" />
+    <ClInclude Include="GoalComponent.h" />
     <ClInclude Include="PlatformLayoutComponent.h" />
     <ClInclude Include="PlayerAudioComponent.h" />
     <ClInclude Include="RetryTransitionComponent.h" />
     <ClInclude Include="SoundManager.h" />
     <ClInclude Include="StageLayout.h" />
+    <ClInclude Include="StaminaComponent.h" />
     <ClInclude Include="WarpComponent.h" />
     <ClInclude Include="TextLabel.h" />
     <ClInclude Include="IComponent.h" />
@@ -299,7 +302,6 @@
     <ClInclude Include="BreakableLayoutComponent.h" />
     <ClInclude Include="BreakableObjectComponent.h" />
     <ClInclude Include="OneWayPlatformLayoutComponent.h" />
-    <ClInclude Include="StaminaComponent.h" />
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="ColorPixelShader.hlsl">

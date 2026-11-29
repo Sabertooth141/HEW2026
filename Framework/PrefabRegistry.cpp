@@ -20,6 +20,10 @@
 #include "PlayerAudioComponent.h"
 #include "WarpComponent.h"
 #include "StaminaComponent.h"
+#include "GoalComponent.h"
+#include "StaminaComponent.h"
+#include "AccelerationDeviceComponent.h"
+
 void RegisterPrefabs()
 {
 	// player
@@ -337,6 +341,49 @@ void RegisterPrefabs()
 				*object.GetTransform());
 
 			object.AddComponent<WarpComponent>();
+		});
+
+	PrefabRegistry::Instance().Register("goal", [](GameObject& object)
+		{
+			object.SetName("Goal");
+
+			//初期サイズ。編集モードで変更可
+			object.GetTransform()->SetScale({ 96.0f,160.0f,1.0f });
+
+			//Trigger
+			auto& goalRb = object.AddComponent<Rigidbody2DComponent>(*object.GetTransform(), 1.0f);
+
+			goalRb.SetGravity(0.0f);
+			goalRb.SetIsStatic(true);
+
+			object.AddComponent<BoxCollider2D>(
+				DirectX::XMFLOAT2(0.5f, 0.5f),
+				DirectX::XMFLOAT2(0.0f, 0.0f),
+				true,	//Triggerのみでプレイヤーを押さない
+				*object.GetTransform());
+
+			object.AddComponent<GoalComponent>();
+		});
+
+
+	//加速装置
+	PrefabRegistry::Instance().Register("acceleration_device", [](GameObject& object)
+		{
+			object.SetName("AccelerationDevice");
+			object.GetTransform()->SetScale({ 64.0f,64.0f,1.0f });
+
+			auto& deviceRb = object.AddComponent<Rigidbody2DComponent>(*object.GetTransform(), 1.0f);
+
+			deviceRb.SetGravity(0.0f);
+			deviceRb.SetIsStatic(true);
+
+			object.AddComponent<BoxCollider2D>(
+				DirectX::XMFLOAT2(0.5f, 0.5f),
+				DirectX::XMFLOAT2(0.0f, 0.0f),
+				true,	//Trigger
+				*object.GetTransform());
+
+			object.AddComponent<AccelerationDeviceComponent>();
 		});
 }
 
