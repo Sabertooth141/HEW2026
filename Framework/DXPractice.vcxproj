@@ -212,6 +212,7 @@
     <ClCompile Include="WaveData.cpp" />
     <ClCompile Include="Window.cpp" />
     <ClCompile Include="WinMain.cpp" />
+    <ClCompile Include="StaminaComponent.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="AccelerationDeviceComponent.h" />

@@ -77,7 +77,18 @@ public:
 			return baseSpeed;
 		}
 
-		return baseSpeed * (1.0f + stackCount * speedIncreasePerStack);
+		float additionalSpeed = 0.0f;
+
+		// 現在のスタック数までの加算速度を合計する
+		const int currentStack =
+			std::min(stackCount, MaxAbilityStack);
+
+		for (int i = 0; i < currentStack; ++i)
+		{
+			additionalSpeed += speedIncreaseValues[i];
+		}
+
+		return baseSpeed + additionalSpeed;
 	}
 
 	int GetStackCount() const
@@ -149,19 +160,42 @@ public:
 		remainingTime = 0.f;
 	}
 
-	// 1スタックあたりの加速率を取得
-	float GetSpeedIncreasePerStack() const
+	// 指定した段階の加算速度を取得
+	float GetSpeedIncrease(int stack) const
 	{
-		return speedIncreasePerStack;
+		if (stack < 1 || stack > MaxAbilityStack)
+		{
+			return 0.0f;
+		}
+
+		return speedIncreaseValues[stack - 1];
 	}
 
-	// 1スタックあたりの加速率を変更
-	void SetSpeedIncreasePerStack(float value)
+	// 指定した段階の加算速度を変更
+	void SetSpeedIncrease(int stack, float value)
 	{
-		speedIncreasePerStack = std::max(0.f, value);
+		if (stack < 1 || stack > MaxAbilityStack)
+		{
+			return;
+		}
+
+		speedIncreaseValues[stack - 1] = std::max(0.0f, value);
 	}
 
-	float speedIncreasePerStack = 0.15f;
+	// 各段階の加算速度
+	std::array<float, MaxAbilityStack> speedIncreaseValues =
+	{
+		2.0f,  // 1段階目
+		2.0f,  // 2段階目
+		3.0f,  // 3段階目
+		3.0f,  // 4段階目
+		3.0f,  // 5段階目
+		3.0f,  // 6段階目
+		3.0f,  // 7段階目
+		3.0f,  // 8段階目
+		3.0f,  // 9段階目
+		3.0f   // 10段階目
+	};
 
 	float GetRemainingRatio() const
 	{

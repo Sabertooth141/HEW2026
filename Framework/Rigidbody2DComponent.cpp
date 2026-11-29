@@ -1,4 +1,5 @@
 #include "Rigidbody2DComponent.h"
+#include <algorithm>
 
 #include "TransformComponent.h"
 
@@ -62,6 +63,9 @@ void Rigidbody2DComponent::Integrate(const float deltaTime)
 	velocity.x *= linDamp;
 	velocity.y *= linDamp;
 	angularVel *= angDamp;
+
+	// 落下速度の上限を設定する（Y方向の下向きはマイナス）
+	velocity.y = std::max(velocity.y, -maxFallSpeed);
 
 	// tiny snap, only to kill drift — NOT a sleep threshold
 	if (std::abs(velocity.x) < snapEpsilon) velocity.x = 0.f;

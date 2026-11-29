@@ -3,6 +3,7 @@
 #include <fstream>
 #include <cmath>
 #include <filesystem>
+#include <algorithm>//std::minを使うため
 
 #include "SceneLayout.h"
 #include "PrefabRegistry.h"
@@ -11,6 +12,7 @@
 #include "SpeedBoostComponent.h"
 #include "Rigidbody2DComponent.h"
 #include "WarpComponent.h"
+#include "StaminaComponent.h"
 
 namespace
 {
@@ -100,6 +102,11 @@ SceneLayout::Result SceneLayout::Save(const Scene& scene, const std::string& sce
 
 			// 移動速度を保存
 			playerSettings["moveSpeed"] = Round3(player->moveSpeed);
+			// スライディング中のコライダー高さを保存
+			playerSettings["slideColliderHeight"] =Round3(player->slideColliderHeight);
+
+			// スライディングの継続時間を保存
+			playerSettings["slideDuration"] = Round3(player->slideDuration);
 
 			// ジャンプ力を保存
 			playerSettings["maxJumpHeight"] = Round3(player->maxJumpHeight);
@@ -107,6 +114,33 @@ SceneLayout::Result SceneLayout::Save(const Scene& scene, const std::string& sce
 
 			// 横慣性を保存
 			playerSettings["horizontalInertia"] = Round3(player->horizontalInertia);
+
+		// ダッシュ・壁・スライド設定を保存
+playerSettings["dashSpeedMultiplier"] = Round3(player->dashSpeedMultiplier);
+playerSettings["wallClimbSpeedMultiplier"] = Round3(player->wallClimbSpeedMultiplier);
+playerSettings["WalllockedPower"] = Round3(player->WalllockedPower);
+playerSettings["wallKickAngle"] = Round3(player->wallKickAngle);
+playerSettings["slideSpeedMultiplier"] = Round3(player->slideSpeedMultiplier);
+playerSettings["coyoteTime"] = Round3(player->coyoteTime);
+
+playerSettings["maxFallSpeed"] = Round3(player->maxFallSpeed);
+
+			// スタミナ設定を保存
+			if (const StaminaComponent* stamina =
+				obj.GetComponent<StaminaComponent>())
+			{
+				nlohmann::ordered_json staminaSettings;
+
+				staminaSettings["maxStamina"] = Round3(stamina->maxStamina);
+				staminaSettings["minimumDashStamina"] = Round3(stamina->minimumDashStamina);
+				staminaSettings["dashDrainPerSecond"] = Round3(stamina->dashDrainPerSecond);
+				staminaSettings["recoveryPerSecond"] = Round3(stamina->recoveryPerSecond);
+				staminaSettings["dashJumpCost"] = Round3(stamina->dashJumpCost);
+				staminaSettings["wallKickCost"] = Round3(stamina->wallKickCost);
+				staminaSettings["slideCost"] = Round3(stamina->slideCost);
+
+				playerSettings["stamina"] = std::move(staminaSettings);
+			}
 
 			// 加速能力の設定を保存
 			if (const SpeedBoostComponent* speedBoost =
@@ -122,6 +156,18 @@ SceneLayout::Result SceneLayout::Save(const Scene& scene, const std::string& sce
 
 				playerSettings["abilities"] =
 					nlohmann::ordered_json::array();
+
+				// 加速段階ごとの速度を保存
+				playerSettings["speedIncreaseValues"] =
+					nlohmann::ordered_json::array();
+
+				for (int i = 1;
+					i <= SpeedBoostComponent::MaxAbilityStack;
+					++i)
+				{
+					playerSettings["speedIncreaseValues"].push_back(
+						Round3(speedBoost->GetSpeedIncrease(i)));
+				}
 
 				// 1～3スタックの設定を保存
 				for (int stack = 1;
@@ -156,7 +202,9 @@ SceneLayout::Result SceneLayout::Save(const Scene& scene, const std::string& sce
 			nlohmann::ordered_json collider;
 			collider["halfExtents"] = Float2ToJson(col->GetHalfExtents());
 			collider["offset"] = Float2ToJson(col->GetOffset());
+			collider["ignoreTransformScale"] = col->IsIgnoringTransformScale();
 			entry["collider"] = std::move(collider);
+
 		}
 
 		// ワープ先をシーンデータへ保存する。
@@ -330,6 +378,12 @@ SceneLayout::Result SceneLayout::Load(Scene& scene, const std::string& sceneName
 					col->SetOffset(value);
 				}
 
+				if (const auto it = colliderIt->find("ignoreTransformScale");
+					it != colliderIt->end() && it->is_boolean())
+				{
+					col->SetIgnoreTransformScale(it->get<bool>());
+				}
+
 				// 慣性モーメントはコライダーの大きさから計算されるので更新しておく
 				if (auto* rb = obj->GetComponent<Rigidbody2DComponent>())
 				{
@@ -358,6 +412,28 @@ SceneLayout::Result SceneLayout::Load(Scene& scene, const std::string& sceneName
 					player->moveSpeed = speedIt->get<float>();
 				}
 
+				// スライディング中のコライダー高さを復元
+				const auto slideColliderHeightIt =
+					playerSettingsIt->find("slideColliderHeight");
+
+				if (slideColliderHeightIt != playerSettingsIt->end() &&
+					slideColliderHeightIt->is_number())
+				{
+					player->slideColliderHeight =
+						slideColliderHeightIt->get<float>();
+				}
+
+				// スライディングの継続時間を復元
+				const auto slideDurationIt =
+					playerSettingsIt->find("slideDuration");
+
+				if (slideDurationIt != playerSettingsIt->end() &&
+					slideDurationIt->is_number())
+				{
+					player->slideDuration =
+						slideDurationIt->get<float>();
+				}
+
 				// 最大ジャンプ高度を復元
 				const auto maxJumpHeightIt =
 					playerSettingsIt->find("maxJumpHeight");
@@ -382,11 +458,35 @@ SceneLayout::Result SceneLayout::Load(Scene& scene, const std::string& sceneName
 
 				// 読み込んだ設定からジャンプ速度と重力を再計算
 				player->UpdateJumpSettings();
+				
 
 				// 加速能力の設定を復元
 				if (SpeedBoostComponent* speedBoost =
 					obj->GetComponent<SpeedBoostComponent>())
 				{
+
+					// 加速段階ごとの速度を復元
+					const auto speedValuesIt =
+						playerSettingsIt->find("speedIncreaseValues");
+
+					if (speedValuesIt != playerSettingsIt->end() &&
+						speedValuesIt->is_array())
+					{
+						const int count = std::min(
+							static_cast<int>(speedValuesIt->size()),
+							SpeedBoostComponent::MaxAbilityStack);
+
+						for (int i = 0; i < count; ++i)
+						{
+							if ((*speedValuesIt)[i].is_number())
+							{
+								speedBoost->SetSpeedIncrease(
+									i + 1,
+									(*speedValuesIt)[i].get<float>());
+							}
+						}
+					}
+
 					const SpeedBoostComponent::BoostAbility abilityList[] =
 					{
 						SpeedBoostComponent::BoostAbility::WallClimb,
@@ -444,6 +544,127 @@ SceneLayout::Result SceneLayout::Load(Scene& scene, const std::string& sceneName
 					player->horizontalInertia =
 						inertiaIt->get<float>();
 				}
+				// ダッシュ・壁・スライド設定を復元
+				const auto dashMultiplierIt =
+					playerSettingsIt->find("dashSpeedMultiplier");
+
+				if (dashMultiplierIt != playerSettingsIt->end() &&
+					dashMultiplierIt->is_number())
+				{
+					player->dashSpeedMultiplier = dashMultiplierIt->get<float>();
+				}
+
+				// 壁登り速度倍率を復元
+				const auto wallClimbMultiplierIt =
+					playerSettingsIt->find("wallClimbSpeedMultiplier");
+
+				if (wallClimbMultiplierIt != playerSettingsIt->end() &&
+					wallClimbMultiplierIt->is_number())
+				{
+					player->wallClimbSpeedMultiplier =
+						wallClimbMultiplierIt->get<float>();
+				}
+
+				const auto wallKickPowerIt =
+					playerSettingsIt->find("WalllockedPower");
+
+				if (wallKickPowerIt != playerSettingsIt->end() &&
+					wallKickPowerIt->is_number())
+				{
+					player->WalllockedPower = wallKickPowerIt->get<float>();
+				}
+				// 壁キック角度を復元
+				const auto wallKickAngleIt =
+					playerSettingsIt->find("wallKickAngle");
+
+				if (wallKickAngleIt != playerSettingsIt->end() &&
+					wallKickAngleIt->is_number())
+				{
+					player->wallKickAngle =
+						wallKickAngleIt->get<float>();
+				}
+
+				const auto slideSpeedIt =
+					playerSettingsIt->find("slideSpeed");
+
+				if (slideSpeedIt != playerSettingsIt->end() &&
+					slideSpeedIt->is_number())
+				{
+					player->slideSpeed = slideSpeedIt->get<float>();
+				}
+
+				// スライディング速度倍率を復元
+				const auto slideSpeedMultiplierIt =
+					playerSettingsIt->find("slideSpeedMultiplier");
+
+				if (slideSpeedMultiplierIt != playerSettingsIt->end() &&
+					slideSpeedMultiplierIt->is_number())
+				{
+					player->slideSpeedMultiplier =
+						slideSpeedMultiplierIt->get<float>();
+				}
+
+				const auto coyoteTimeIt =
+					playerSettingsIt->find("coyoteTime");
+
+				if (coyoteTimeIt != playerSettingsIt->end() &&
+					coyoteTimeIt->is_number())
+				{
+					player->coyoteTime = coyoteTimeIt->get<float>();
+				}
+
+				const auto maxFallSpeedIt =
+					playerSettingsIt->find("maxFallSpeed");
+
+				if (maxFallSpeedIt != playerSettingsIt->end() &&
+					maxFallSpeedIt->is_number())
+				{
+					player->maxFallSpeed = maxFallSpeedIt->get<float>();
+				}
+
+
+				// スタミナ設定を復元
+				const auto staminaSettingsIt =
+					playerSettingsIt->find("stamina");
+
+				if (staminaSettingsIt != playerSettingsIt->end() &&
+					staminaSettingsIt->is_object())
+				{
+					if (StaminaComponent* stamina =
+						obj->GetComponent<StaminaComponent>())
+					{
+						const auto& settings = *staminaSettingsIt;
+
+						if (settings.contains("maxStamina") &&
+							settings["maxStamina"].is_number())
+							stamina->maxStamina = settings["maxStamina"].get<float>();
+
+						if (settings.contains("minimumDashStamina") &&
+							settings["minimumDashStamina"].is_number())
+							stamina->minimumDashStamina = settings["minimumDashStamina"].get<float>();
+
+						if (settings.contains("dashDrainPerSecond") &&
+							settings["dashDrainPerSecond"].is_number())
+							stamina->dashDrainPerSecond = settings["dashDrainPerSecond"].get<float>();
+
+						if (settings.contains("recoveryPerSecond") &&
+							settings["recoveryPerSecond"].is_number())
+							stamina->recoveryPerSecond = settings["recoveryPerSecond"].get<float>();
+
+						if (settings.contains("dashJumpCost") &&
+							settings["dashJumpCost"].is_number())
+							stamina->dashJumpCost = settings["dashJumpCost"].get<float>();
+
+						if (settings.contains("wallKickCost") &&
+							settings["wallKickCost"].is_number())
+							stamina->wallKickCost = settings["wallKickCost"].get<float>();
+
+						if (settings.contains("slideCost") &&
+							settings["slideCost"].is_number())
+							stamina->slideCost = settings["slideCost"].get<float>();
+					}
+				}
+
 			}
 		}
 
