@@ -34,6 +34,14 @@ OBB BoxCollider2D::GetWorldOBB() const
 {
 	const DirectX::XMFLOAT3 position = transformComp->GetPosition();
 	const DirectX::XMFLOAT3 scale = transformComp->GetScale();
+	float scaleX = scale.x;
+	float scaleY = scale.y;
+
+	if (ignoreTransformScale)
+	{
+		scaleX = 1.f;
+		scaleY = 1.f;
+	}
 	const DirectX::XMFLOAT3 rotation = transformComp->GetRotation();
 
 	// for 2d plane rotation on z axis
@@ -49,8 +57,14 @@ OBB BoxCollider2D::GetWorldOBB() const
 
 	return OBB
 	{
-		.center = { position.x + rotatedOffset.x * scale.x, position.y + rotatedOffset.y * scale.y },
-		.halfExtents = { halfExtents.x * scale.x, halfExtents.y * scale.y },
+		.center = {
+	position.x + rotatedOffset.x * scaleX,
+	position.y + rotatedOffset.y * scaleY
+	},
+   .halfExtents = {
+	halfExtents.x * scaleX,
+	halfExtents.y * scaleY
+    },
 		.rotation = rotation.z
 	};
 }

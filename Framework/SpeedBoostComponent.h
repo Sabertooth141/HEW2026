@@ -16,7 +16,8 @@ public:
 		WallClimb,  // 壁のぼり
 		BreakWall,  // 壁破壊
 		Dive,        // 急降下
-		AirRun      // 空中走行
+		AirRun,      // 空中走行
+		LedgeHang   // 空中走行1マス
 	};
 
 	static constexpr int MaxAbilityStack = 10;
@@ -77,7 +78,18 @@ public:
 			return baseSpeed;
 		}
 
-		return baseSpeed * (1.0f + stackCount * speedIncreasePerStack);
+		float additionalSpeed = 0.0f;
+
+		// 現在のスタック数までの加算速度を合計する
+		const int currentStack =
+			std::min(stackCount, MaxAbilityStack);
+
+		for (int i = 0; i < currentStack; ++i)
+		{
+			additionalSpeed += speedIncreaseValues[i];
+		}
+
+		return baseSpeed + additionalSpeed;
 	}
 
 	int GetStackCount() const
@@ -149,19 +161,42 @@ public:
 		remainingTime = 0.f;
 	}
 
-	// 1スタックあたりの加速率を取得
-	float GetSpeedIncreasePerStack() const
+	// 指定した段階の加算速度を取得
+	float GetSpeedIncrease(int stack) const
 	{
-		return speedIncreasePerStack;
+		if (stack < 1 || stack > MaxAbilityStack)
+		{
+			return 0.0f;
+		}
+
+		return speedIncreaseValues[stack - 1];
 	}
 
-	// 1スタックあたりの加速率を変更
-	void SetSpeedIncreasePerStack(float value)
+	// 指定した段階の加算速度を変更
+	void SetSpeedIncrease(int stack, float value)
 	{
-		speedIncreasePerStack = std::max(0.f, value);
+		if (stack < 1 || stack > MaxAbilityStack)
+		{
+			return;
+		}
+
+		speedIncreaseValues[stack - 1] = std::max(0.0f, value);
 	}
 
-	float speedIncreasePerStack = 0.15f;
+	// 各段階の加算速度
+	std::array<float, MaxAbilityStack> speedIncreaseValues =
+	{
+		2.0f,  // 1段階目
+		2.0f,  // 2段階目
+		3.0f,  // 3段階目
+		3.0f,  // 4段階目
+		3.0f,  // 5段階目
+		3.0f,  // 6段階目
+		3.0f,  // 7段階目
+		3.0f,  // 8段階目
+		3.0f,  // 9段階目
+		3.0f   // 10段階目
+	};
 
 	float GetRemainingRatio() const
 	{
@@ -177,7 +212,7 @@ private:
 	int stackCount = 0;
 	float remainingTime = 0.0f;
 
-	float boostDuration = 7.0f;
+	float boostDuration = 10.0f;
 
 	bool isPaused = false;
 
@@ -186,18 +221,18 @@ private:
 	// 各スタック数で使用できる能力を保存する
 	// 行がスタック数
 	// 列は壁のぼり、壁破壊、急降下、空中走行
-		std::array<std::array<bool, 4>, 10> abilitySettings =
+		std::array<std::array<bool, 5>, 10> abilitySettings =
 	{ {
-		{ true,  false, false, false }, // 1スタック
-		{ true,  true,  false, false }, // 2スタック
-		{ true,  true,  true,  false },
-		{ true,  true,  true,  false },// 3スタック
-		{ true,  true,  true,  false },
-		{ true,  true,  true,  false },
-		{ true,  true,  true,  false },
-		{ true,  true,  true,  false },
-		{ true,  true,  true,  false },
-		{ true,  true,  true,  false }
+		{ true,  false, false, false ,false}, // 1スタック
+		{ true,  true,  false, false ,false}, // 2スタック
+		{ true,  true,  true,  false ,false},
+		{ true,  true,  true,  false ,false},
+		{ true,  true,  true,  false ,false},
+		{ true,  true,  true,  false ,false},
+		{ true,  true,  true,  false ,false},
+		{ true,  true,  true,  false ,false},
+		{ true,  true,  true,  false ,false},
+		{ true,  true,  true,  false ,false}
 
 	} };
 };

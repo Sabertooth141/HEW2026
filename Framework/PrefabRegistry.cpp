@@ -18,9 +18,28 @@
 #include "BreakableLayoutComponent.h"
 #include "OneWayPlatformLayoutComponent.h"
 #include "PlayerAudioComponent.h"
+#include "WarpComponent.h"
+#include "StaminaComponent.h"
+#include "GoalComponent.h"
+#include "StaminaComponent.h"
+#include "AccelerationDeviceComponent.h"
+#include "StageAreaComponent.h"
 
 void RegisterPrefabs()
 {
+	//ステージ画像とカメラ範囲を持つエリア
+	PrefabRegistry::Instance().Register("stage_area", [](GameObject& object)
+	{
+			object.SetName("StageArea");
+
+			// 初期サイズ。配置後に編集モードのTransformから変更できる。
+			object.GetTransform()->SetScale(
+				{ 1920.0f, 1080.0f, 1.0f });
+
+			// ステージ範囲とカメラ範囲を管理する。
+			object.AddComponent<StageAreaComponent>();
+	});
+
 	// player
 	PrefabRegistry::Instance().Register("player", [](GameObject& object)
 	{
@@ -30,8 +49,15 @@ void RegisterPrefabs()
 		auto& playerRb = object.AddComponent<Rigidbody2DComponent>(*object.GetTransform(), 1.f);
 		playerRb.SetFreezeRotation(true);
 		playerRb.SetGravity(800.f);
-		object.AddComponent<BoxCollider2D>(
-			DirectX::XMFLOAT2(0.3f, 0.4f), DirectX::XMFLOAT2(0.f, 0.f), false, *object.GetTransform());
+		auto& playerCollider = object.AddComponent<BoxCollider2D>(
+			DirectX::XMFLOAT2(24.f, 32.f),
+			DirectX::XMFLOAT2(0.f, 0.f),
+			false,
+			*object.GetTransform()
+		);
+
+		// プレイヤーのコライダーにはTransformのスケールを適用しない
+		playerCollider.SetIgnoreTransformScale(true);
 
 		// animation
 		auto& anim = object.AddComponent<AnimatorComponent>(object.GetRenderer());
@@ -51,6 +77,13 @@ void RegisterPrefabs()
 
 		anim.AddAnimation("JumpLeft",L"../../assets/sprite_jump/sprite_jump/spritesheet (2)/spritesheet.png",L"../../assets/sprite_jump/sprite_jump/spritesheet (2)/spritesheet.json");
 
+		//ダッシュ。
+		anim.AddAnimation("DashRight", L"../../assets/sprite_dash/right_dash_spritesheet/spritesheet.png",
+			L"../../assets/sprite_dash/right_dash_spritesheet/spritesheet.json");
+
+		anim.AddAnimation("DashLeft",	L"../../assets/sprite_dash/left_dash_spritesheet/spritesheet.png",
+			L"../../assets/sprite_dash/left_dash_spritesheet/spritesheet.json");
+
 		// 静止絵は0番のまま止める。
 		anim.SetAnimationRange("StaticRight", 0, 0, 1.0f, false);
 		anim.SetAnimationRange("StaticLeft", 0, 0, 1.0f, false);
@@ -63,6 +96,10 @@ void RegisterPrefabs()
 		anim.SetAnimationRange("JumpRight", 0, 29, 15.0f, false);
 		anim.SetAnimationRange("JumpLeft", 0, 29, 15.0f, false);
 
+		//ダッシュ中繰り返し再生
+		anim.SetAnimationRange("DashRight", 0, 24, 20.0f, true);
+		anim.SetAnimationRange("DashLeft", 0, 24, 20.0f, true);
+
 		// 最初に表示するアニメーションを決める。
 		anim.SetCurrAnimation("StaticRight");
 
@@ -73,6 +110,8 @@ void RegisterPrefabs()
 		//加速
 		object.AddComponent<SpeedBoostComponent>();
 
+		//スタミナ管理
+		object.AddComponent<StaminaComponent>();
 		//プレイヤーのSE管理
 		object.AddComponent<PlayerAudioComponent>();
 
@@ -214,8 +253,8 @@ void RegisterPrefabs()
 
 			// 当たり判定
 			object.AddComponent<BoxCollider2D>(
-				DirectX::XMFLOAT2(0.5f, 0.5f),
-				DirectX::XMFLOAT2(0.0f, 0.0f),
+				DirectX::XMFLOAT2(0.5f, 1.0f/3.0f),
+				DirectX::XMFLOAT2(0.0f, -1.0f/6.0f),
 				true,
 				*object.GetTransform());
 		});
@@ -293,6 +332,72 @@ void RegisterPrefabs()
 		[](GameObject& object)
 		{
 			//object.AddComponent<OneWayPlatformLayoutComponent>();
+		});
+
+	//共通ワープのトリガー。移動先はシーンごとにインスペクターで設定
+	PrefabRegistry::Instance().Register("warp", [](GameObject& object)
+		{
+			object.SetName("Warp");
+
+			//Triggerの大きさ。
+			object.GetTransform()->SetScale({ 80.0f,160.0f,1.0f });
+
+			auto& warpRb = object.AddComponent<Rigidbody2DComponent>(*object.GetTransform(), 1.0f);
+
+			warpRb.SetGravity(0.0f);
+			warpRb.SetIsStatic(true);
+
+			//Triggerなのでプレイヤーを押さず接触の検知のみ
+			object.AddComponent<BoxCollider2D>(
+				DirectX::XMFLOAT2(0.5f, 0.5f),
+				DirectX::XMFLOAT2(0.0f, 0.0f),
+				true,
+				*object.GetTransform());
+
+			object.AddComponent<WarpComponent>();
+		});
+
+	PrefabRegistry::Instance().Register("goal", [](GameObject& object)
+		{
+			object.SetName("Goal");
+
+			//初期サイズ。編集モードで変更可
+			object.GetTransform()->SetScale({ 96.0f,160.0f,1.0f });
+
+			//Trigger
+			auto& goalRb = object.AddComponent<Rigidbody2DComponent>(*object.GetTransform(), 1.0f);
+
+			goalRb.SetGravity(0.0f);
+			goalRb.SetIsStatic(true);
+
+			object.AddComponent<BoxCollider2D>(
+				DirectX::XMFLOAT2(0.5f, 0.5f),
+				DirectX::XMFLOAT2(0.0f, 0.0f),
+				true,	//Triggerのみでプレイヤーを押さない
+				*object.GetTransform());
+
+			object.AddComponent<GoalComponent>();
+		});
+
+
+	//加速装置
+	PrefabRegistry::Instance().Register("acceleration_device", [](GameObject& object)
+		{
+			object.SetName("AccelerationDevice");
+			object.GetTransform()->SetScale({ 64.0f,64.0f,1.0f });
+
+			auto& deviceRb = object.AddComponent<Rigidbody2DComponent>(*object.GetTransform(), 1.0f);
+
+			deviceRb.SetGravity(0.0f);
+			deviceRb.SetIsStatic(true);
+
+			object.AddComponent<BoxCollider2D>(
+				DirectX::XMFLOAT2(0.5f, 0.5f),
+				DirectX::XMFLOAT2(0.0f, 0.0f),
+				true,	//Trigger
+				*object.GetTransform());
+
+			object.AddComponent<AccelerationDeviceComponent>();
 		});
 }
 

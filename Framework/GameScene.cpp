@@ -20,6 +20,7 @@
 #include "RenderLayer.h"
 #include "SpeedBoostComponent.h"
 #include "PlayerController.h"
+#include "StageLayout.h"
 
 void GameScene::OnEnter()
 {
@@ -42,27 +43,6 @@ void GameScene::OnEnter()
 
 	Scene::OnEnter();
 
-	// 各ステージ配置位置。
-	struct StageBackgroundData
-	{
-		const wchar_t* texturePath;
-		const char* objectName;
-		DirectX::XMFLOAT3 position;
-	};
-
-	const StageBackgroundData stageBackgroundDataList[] =
-	{
-		{ L"../../assets/mapdesign_s/1_s.png", "StageBackground1",{ 0.0f,     0.0f, 1.0f } },
-		{ L"../../assets/mapdesign_s/2_s.png", "StageBackground2",{ 1920.0f,     0.0f, 1.0f } },
-		{ L"../../assets/mapdesign_s/3_s.png", "StageBackground3",{ 3840.0f,     0.0f, 1.0f } },
-		{ L"../../assets/mapdesign_s/4_s.png", "StageBackground4",{ 3840.0f, -1080.0f, 1.0f } },
-		{ L"../../assets/mapdesign_s/5_s.png", "StageBackground5",{ 5760.0f, -1080.0f, 1.0f } },
-		{ L"../../assets/mapdesign_s/6_s.png", "StageBackground6",{ 5760.0f,     0.0f, 1.0f } },
-		{ L"../../assets/mapdesign_s/7_s.png", "StageBackground7",{ 7680.0f,     0.0f, 1.0f } },
-		{ L"../../assets/mapdesign_s/8_s.png", "StageBackground8",{ 7680.0f, -1080.0f, 1.0f } }
-	};								  
-
-
 	// ステージ全体の背景画像を生成する。
 	//背景なので、当たり判定やRigidbodyは付けない。
 	GameObject* back = Add2DObject();
@@ -84,7 +64,8 @@ void GameScene::OnEnter()
 		back->GetTransform()->SetScale({ 9600.0f, 2160.0f, 1.0f });
 	}
 	// データに従ってステージオブジェクトを1枚ずつ生成する。
-	for (const StageBackgroundData& stageData : stageBackgroundDataList)
+		// StageLayoutの配置データから、既存ステージとmapdesign2を生成する。
+	for (const StageLayout::ImageData& stageData : StageLayout::images)
 	{
 		GameObject* background = Add2DObject();
 
@@ -94,7 +75,8 @@ void GameScene::OnEnter()
 		}
 
 		background->SetName(stageData.objectName);
-		background->GetTransform()->SetPosition(stageData.position);
+		background->GetTransform()->SetPosition(
+			{ stageData.centerX, stageData.centerY, 1.0f });
 
 		auto& animator =
 			background->AddComponent<AnimatorComponent>(
@@ -102,17 +84,33 @@ void GameScene::OnEnter()
 
 		animator.SetRenderLayer(RenderLayer::BackGround);
 		animator.SetSortOrder(0);
-
-		// ステージごとに対応する画像を読み込む。
 		animator.SetStatic(stageData.texturePath);
 
-		// 1枚の背景画像を画面サイズに合わせる。
+		// 隣り合う画像の描画端にできる細い隙間を埋めるため、
+		// 表示サイズだけ左右・上下に少し重ねる。
+		constexpr float seamOverlap = 8.1f;
+
 		background->GetTransform()->SetScale(
-			{ 1920.0f, 1080.0f, 1.0f });
+			{
+				stageData.width + seamOverlap,
+				stageData.height + seamOverlap,
+				1.0f
+			});
 	}
 }
 void GameScene::OnUpdate(float deltaTime)
 {
+	//シーン遷移中に追加で出さない
+	if (context.sceneManager == nullptr || context.sceneManager->IsTransitioning())
+	{
+		return;
+	}
+
+	//プレイ中に１キーを押すとタイトル画面へ
+	if (context.keyboard.KeyIsTriggered('1'))
+	{
+		context.sceneManager->RequestChange("Title");
+	}
 }
 
 void GameScene::OnDrawUI(TextRenderer& text)
@@ -130,7 +128,8 @@ void GameScene::OnDrawUI(TextRenderer& text)
 		}
 	}
 
-	float ratio = 0.0f;
+	float staminaRatio = 0.0f;
+	bool isBelowMinimum = false;
 
 	for (const auto& object : GetObjects())
 	{
@@ -138,7 +137,8 @@ void GameScene::OnDrawUI(TextRenderer& text)
 
 		if (player != nullptr)
 		{
-			ratio = player->GetBoostRemainingRatio();
+			staminaRatio = player->GetStaminaRatio();
+			isBelowMinimum = !player->CanStartStaminaAction();
 			break;
 		}
 	}
@@ -154,15 +154,20 @@ void GameScene::OnDrawUI(TextRenderer& text)
 
 	const DirectX::XMFLOAT4 emptyColor = { 0.2f,0.2f,0.2f,1.0f };
 
+	//最小発動量を下回ると赤、それ以上なら緑で表示
+	const DirectX::XMFLOAT4 staminaColor = isBelowMinimum ? TextColor::Red : TextColor::Green;
+
+
+	//ゲージは毎フレーム描画　残量に応じて点灯する区間が変化
 	for (int i = 0;i < segmentCount;++i)
 	{
 		//残っている区間を点灯
-		const bool filled = ratio > static_cast<float>(i) / segmentCount;
+		const bool filled = staminaRatio > static_cast<float>(i) / segmentCount;
 
 		text.DrawScreen(
 			segment,
-			{ 350.0f+i*(segmentWidth+spacing),190.0f},
-			filled?TextColor::Green:emptyColor,
+			{ 50.0f+i*(segmentWidth+spacing),45.0f},
+			filled?staminaColor:emptyColor,
 			scale,
 			TextAlign::Left
 		);
