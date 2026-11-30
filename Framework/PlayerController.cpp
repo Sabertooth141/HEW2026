@@ -1958,14 +1958,25 @@ void PlayerController::HandleAutoWallClimb(float deltaTime)
 		// 重力を通常に戻す
 		rb->SetGravity(normalGravity);
 
-		// 設定した角度で壁から蹴り出す
+		// 設定した角度で壁からジャンプする
 		const float angleRadians =
 			DirectX::XMConvertToRadians(wallKickAngle);
 
 		rb->SetVelocity({
-			kickDirection * WalllockedPower * std::cos(angleRadians),
-			WalllockedPower * std::sin(angleRadians)
+			kickDirection * jumpPower * std::cos(angleRadians),
+			jumpPower * std::sin(angleRadians)
 			});
+
+		// 空中状態にする
+		isGrounded = false;
+		coyoteTimer = 0.f;
+
+		// ジャンプ音を鳴らす
+		if (playerAudio != nullptr)
+		{
+			playerAudio->PlayJump();
+		}
+
 
 		// スタミナを消費（不足していても実行する）
 		if (stamina != nullptr)
