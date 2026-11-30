@@ -7,34 +7,11 @@
 #include "Camera2D.h"
 #include "GameObject.h"
 #include "WindowSettings.h"
-#include "StageLayout.h"
+#include "Scene.h"
+#include "StageAreaComponent.h"
 
 namespace
 {
-	struct Room
-	{
-		float minX;
-		float maxX;
-		float minY;
-		float maxY;
-	};
-
-	// 画像の範囲から、そのステージのカメラ範囲を作る。
-	Room GetRoom(int roomIndex)
-	{
-		const StageLayout::ImageData& image =
-			StageLayout::images[roomIndex];
-
-		return
-		{
-			image.centerX - image.width * 0.5f - image.cameraLeftExtension,
-			image.centerX + image.width * 0.5f + image.cameraRightExtension,
-			image.centerY - image.height * 0.5f - image.cameraBottomExtension,
-			image.centerY + image.height * 0.5f + image.cameraTopExtension
-		};
-	}
-
-	constexpr int roomCount = StageLayout::imageCount;
 
 	float ClampAxis(
 		float value,
@@ -65,24 +42,105 @@ void CameraController::Awake()
 	//viewHeight = static_cast<float>(WIN_HEIGHT);
 
 	// ズーム後に画面へ映るワールドサイズを計算する。
-	viewWidth =
-		static_cast<float>(WIN_WIDTH) * gameplayViewRange;
+	//viewWidth =
+	//	static_cast<float>(WIN_WIDTH) * gameplayViewRange;
 
-	viewHeight =
-		static_cast<float>(WIN_HEIGHT) * gameplayViewRange;
+	//viewHeight =
+	//	static_cast<float>(WIN_HEIGHT) * gameplayViewRange;
+
+	SetGameplayViewRange(gameplayViewRange);
 
 	//開始時はカメラをプレイヤーに合わせる
 	SnapToTarget();
 }
 
-int CameraController::FindRoom(const DirectX::XMFLOAT3& position) const
+const StageAreaComponent* CameraController::GetRoomArea(
+	int roomIndex) const
 {
-	for (int i = 0;i < roomCount;++i)
+	if (owner == nullptr)
 	{
-		const Room room = GetRoom(i);
+		return nullptr;
+	}
 
-		//共有する教会で所属する部屋が重ならないようにする
-		if (position.x >= room.minX && position.x < room.maxX && position.y >= room.minY && position.y < room.maxY)
+	Scene* scene = owner->GetContext().gameScene;
+
+	if (scene == nullptr)
+	{
+		return nullptr;
+	}
+
+	int currentIndex = 0;
+
+	for (const auto& object : scene->GetObjects())
+	{
+		const StageAreaComponent* stageArea =
+			object->GetComponent<StageAreaComponent>();
+
+		if (stageArea == nullptr)
+		{
+			continue;
+		}
+
+		if (currentIndex == roomIndex)
+		{
+			return stageArea;
+		}
+
+		++currentIndex;
+	}
+
+	return nullptr;
+}
+
+int CameraController::GetRoomCount() const
+{
+	if (owner == nullptr)
+	{
+		return 0;
+	}
+
+	Scene* scene = owner->GetContext().gameScene;
+
+	if (scene == nullptr)
+	{
+		return 0;
+	}
+
+	int count = 0;
+
+	for (const auto& object : scene->GetObjects())
+	{
+		if (object->GetComponent<StageAreaComponent>() != nullptr)
+		{
+			++count;
+		}
+	}
+
+	return count;
+}
+
+int CameraController::FindRoom(
+	const DirectX::XMFLOAT3& position) const
+{
+	// エリアが重なっている場合、現在のエリアを優先して
+	// 境界付近でカメラが行き来するのを防ぐ。
+	if (const StageAreaComponent* currentArea =
+		GetRoomArea(currentRoom))
+	{
+		if (currentArea->ContainsPosition(position))
+		{
+			return currentRoom;
+		}
+	}
+
+	const int roomCount = GetRoomCount();
+
+	for (int i = 0; i < roomCount; ++i)
+	{
+		const StageAreaComponent* stageArea = GetRoomArea(i);
+
+		if (stageArea != nullptr &&
+			stageArea->ContainsPosition(position))
 		{
 			return i;
 		}
@@ -95,14 +153,24 @@ DirectX::XMFLOAT2 CameraController::ClampToRoom(
 	DirectX::XMFLOAT2 position,
 	int roomIndex) const
 {
-	const Room room = GetRoom(roomIndex);
+	const StageAreaComponent* stageArea =
+		GetRoomArea(roomIndex);
+
+	if (stageArea == nullptr)
+	{
+		return position;
+	}
+
+	const StageAreaComponent::Bounds bounds =
+		stageArea->GetCameraBounds();
 
 	return
 	{
-		ClampAxis(position.x, room.minX, room.maxX, viewWidth),
-		ClampAxis(position.y, room.minY, room.maxY, viewHeight)
+		ClampAxis(position.x, bounds.minX, bounds.maxX, viewWidth),
+		ClampAxis(position.y, bounds.minY, bounds.maxY, viewHeight)
 	};
 }
+
 void CameraController::LateUpdate(float deltaTime)
 {
 	if (camera == nullptr)
@@ -190,27 +258,46 @@ void CameraController::LateUpdate(float deltaTime)
 
 void CameraController::SnapToTarget()
 {
-	if (camera == nullptr)
+	if (camera == nullptr || owner == nullptr)
 	{
 		return;
 	}
 
-	const auto position = owner->GetTransform()->GetPosition();
+	const DirectX::XMFLOAT3 position =
+		owner->GetTransform()->GetPosition();
+
 	currentRoom = FindRoom(position);
 
-	//復帰位置が部屋の外なら、一番近い部屋へ
+	// どのエリアにも入っていない場合は、一番近いエリアを探す。
 	if (currentRoom < 0)
 	{
-		float nearestDistance = (std::numeric_limits<float>::max)();
+		const int roomCount = GetRoomCount();
+		float nearestDistance =
+			(std::numeric_limits<float>::max)();
 
-		for (int i = 0;i < roomCount;++i)
+		for (int i = 0; i < roomCount; ++i)
 		{
-			const Room room = GetRoom(i);
-			
-			const float dx = position.x - std::clamp(position.x, room.minX, room.maxX);
+			const StageAreaComponent* stageArea =
+				GetRoomArea(i);
 
-			const float dy = position.y - std::clamp(position.y, room.minY, room.maxY);
+			if (stageArea == nullptr)
+			{
+				continue;
+			}
 
+			// 最近接エリアの探索には、カメラ範囲ではなく
+			// ステージエリア自体の範囲を使う。
+			const StageAreaComponent::Bounds bounds =
+				stageArea->GetStageBounds();
+
+			const float closestX =
+				std::clamp(position.x, bounds.minX, bounds.maxX);
+
+			const float closestY =
+				std::clamp(position.y, bounds.minY, bounds.maxY);
+
+			const float dx = position.x - closestX;
+			const float dy = position.y - closestY;
 			const float distance = dx * dx + dy * dy;
 
 			if (distance < nearestDistance)
@@ -221,7 +308,25 @@ void CameraController::SnapToTarget()
 		}
 	}
 
-	const auto target = ClampToRoom({ position.x,position.y }, currentRoom);
+	// エリアがまだ1つもない場合はプレイヤー位置に合わせる。
+	if (currentRoom < 0)
+	{
+		const DirectX::XMFLOAT2 target =
+		{
+			position.x,
+			position.y
+		};
+
+		camera->SetPosition(target);
+		transitionStart = target;
+		transitionTarget = target;
+		transitionTimer = 0.0f;
+		isTransitioning = false;
+		return;
+	}
+
+	const DirectX::XMFLOAT2 target =
+		ClampToRoom({ position.x, position.y }, currentRoom);
 
 	camera->SetPosition(target);
 
@@ -229,4 +334,14 @@ void CameraController::SnapToTarget()
 	transitionTarget = target;
 	transitionTimer = 0.0f;
 	isTransitioning = false;
+}
+
+void CameraController::SetGameplayViewRange(float value)
+{
+	// 0.35より小さい値や、極端に広い値にならないよう制限する。
+	gameplayViewRange = std::clamp(value, 0.35f, 1.1f);
+
+	// カメラがエリア内で動ける範囲も、表示倍率に合わせて更新する。
+	viewWidth = static_cast<float>(WIN_WIDTH) * gameplayViewRange;
+	viewHeight = static_cast<float>(WIN_HEIGHT) * gameplayViewRange;
 }

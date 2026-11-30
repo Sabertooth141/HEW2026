@@ -64,11 +64,26 @@ public:
 
 		playerController->SetCheckpoint(checkpointPosition, owner);
 
-		//触れたときのスタミナ回復
-		playerController->RecoverStamina();
+		if (staminaRecoveryEnabled)
+		{
+			//触れたときのスタミナ回復
+			playerController->RecoverStamina();
+		}
+	}
+
+	bool IsStaminaRecoveryEnabled() const
+	{
+		return staminaRecoveryEnabled;
+	}
+
+	void SetStaminaRecoveryEnabled(bool enabled)
+	{
+		staminaRecoveryEnabled = enabled;
 	}
 
 private:
 	// この旗が最後に触れたチェックポイントかどうか。
 	bool isActivated = false;
+
+	bool staminaRecoveryEnabled = true;
 };

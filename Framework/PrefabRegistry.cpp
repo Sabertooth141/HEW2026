@@ -31,14 +31,6 @@ void RegisterPrefabs()
 	{
 			object.SetName("StageArea");
 
-			// ステージ背景画像を表示する。
-			auto& animator =
-				object.AddComponent<AnimatorComponent>(object.GetRenderer());
-
-			animator.SetRenderLayer(RenderLayer::BackGround);
-			animator.SetSortOrder(0);
-			animator.SetStatic(L"../../assets/mapdesign_s/1_s.png");
-
 			// 初期サイズ。配置後に編集モードのTransformから変更できる。
 			object.GetTransform()->SetScale(
 				{ 1920.0f, 1080.0f, 1.0f });
@@ -254,8 +246,8 @@ void RegisterPrefabs()
 
 			// 当たり判定
 			object.AddComponent<BoxCollider2D>(
-				DirectX::XMFLOAT2(0.5f, 0.5f),
-				DirectX::XMFLOAT2(0.0f, 0.0f),
+				DirectX::XMFLOAT2(0.5f, 1.0f/3.0f),
+				DirectX::XMFLOAT2(0.0f, -1.0f/6.0f),
 				true,
 				*object.GetTransform());
 		});

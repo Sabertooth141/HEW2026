@@ -15,6 +15,10 @@
 #include "PlayerController.h"
 #include "SpeedBoostComponent.h"
 #include "WarpComponent.h"
+#include "StageAreaComponent.h"
+#include "CameraController.h"
+#include "CheckpointComponent.h"
+#include "AccelerationDeviceComponent.h"
 
 namespace
 {
@@ -187,6 +191,10 @@ void EditorUI::Draw(SceneManager& sceneManager, Camera2D& camera)
 
 		DrawGrid(camera);
 		DrawColliderOutlines(*scene, camera);
+		if (mode == Mode::EDIT)
+		{
+			DrawStageAreas(*scene, camera);
+		}
 		DrawRectPreview(camera);
 	}
 
@@ -327,6 +335,60 @@ void EditorUI::DrawInspector(Scene& scene)
 		selectedObjRef.SetTag(static_cast<ObjectTag>(tag));
 	}
 
+	// CameraController が付いているオブジェクトを選ぶと、
+// カメラの追従とエリア遷移の設定を編集できる。
+	if (CameraController* cameraController =
+		selectedObjRef.GetComponent<CameraController>())
+	{
+		if (ImGui::CollapsingHeader(
+			"カメラ設定",
+			ImGuiTreeNodeFlags_DefaultOpen))
+		{
+			float followSharpness =
+				cameraController->GetFollowSharpness();
+
+			if (ImGui::DragFloat(
+				"追従の速さ",
+				&followSharpness,
+				0.1f,
+				0.1f,
+				30.0f,
+				"%.1f"))
+			{
+				cameraController->SetFollowSharpness(
+					followSharpness);
+			}
+			float transitionDuration =
+				cameraController->GetTransitionDuration();
+
+			if (ImGui::DragFloat(
+				"エリア遷移時間（秒）",
+				&transitionDuration,
+				0.01f,
+				0.0f,
+				2.0f,
+				"%.2f"))
+			{
+				cameraController->SetTransitionDuration(
+					transitionDuration);
+			}
+
+			float viewRange =
+				cameraController->GetGameplayViewRange();
+
+			if (ImGui::DragFloat(
+				"映す大きさ",
+				&viewRange,
+				0.01f,
+				0.35f,
+				1.5f,
+				"%.2f"))
+			{
+				cameraController->SetGameplayViewRange(viewRange);
+			}
+		}
+	}
+
 	// transform
 	if (ImGui::CollapsingHeader("Transform", ImGuiTreeNodeFlags_DefaultOpen))
 	{
@@ -357,6 +419,31 @@ void EditorUI::DrawInspector(Scene& scene)
 			WakeObjRb(selectedObjRef, false);
 		}
 		TrackInspectorEdit(selectedObjRef, frameStart);
+	}
+
+	//ステージエリア五とのカメラ範囲設定
+	if (StageAreaComponent* stageArea = selectedObjRef.GetComponent<StageAreaComponent>())
+	{
+		if (ImGui::CollapsingHeader("カメラ範囲", ImGuiTreeNodeFlags_DefaultOpen))
+		{
+			float left = stageArea->GetCameraLeftExtension();
+			float right = stageArea->GetCameraRightExtension();
+			float bottom = stageArea->GetCameraBottomExtension();
+			float top = stageArea->GetCameraTopExtension();
+
+			bool changed = false;
+
+			changed |= ImGui::DragFloat("左", &left, 1.0f);
+			changed |= ImGui::DragFloat("右", &right, 1.0f);
+			changed |= ImGui::DragFloat("下", &bottom, 1.0f);
+			changed |= ImGui::DragFloat("上", &top, 1.0f);
+
+			if (changed)
+			{
+				stageArea->SetCameraExtensions(
+					left, right, bottom, top);
+			}
+		}
 	}
 
 	// rigidbody
@@ -617,6 +704,31 @@ void EditorUI::DrawInspector(Scene& scene)
 		}
 	}
 
+	if (AccelerationDeviceComponent* device = selectedObjRef.GetComponent<AccelerationDeviceComponent>())
+	{
+		bool recoveryEnabled =
+			device->IsStaminaRecoveryEnabled();
+
+		if (ImGui::Checkbox("接触時にスタミナを回復",
+			&recoveryEnabled))
+		{
+			device->SetStaminaRecoveryEnabled(recoveryEnabled);
+		}
+	}
+
+	if (CheckpointComponent* checkpoint = selectedObjRef.GetComponent<CheckpointComponent>())
+	{
+		bool recoveryEnabled =
+			checkpoint->IsStaminaRecoveryEnabled();
+
+		if (ImGui::Checkbox(
+			"接触時にスタミナを回復",
+			&recoveryEnabled))
+		{
+			checkpoint->SetStaminaRecoveryEnabled(recoveryEnabled);
+		}
+	}
+
 	ImGui::PopItemWidth();
 
 	ImGui::Separator();
@@ -855,6 +967,74 @@ void EditorUI::DrawSelectionOutline(Camera2D& camera)
 		IM_COL32(255, 200, 0, 255), 2.f);
 }
 
+void EditorUI::DrawStageAreas(
+	Scene& scene,
+	const Camera2D& camera)
+{
+	ImDrawList* drawList = ImGui::GetForegroundDrawList();
+	const DirectX::XMFLOAT2 cameraPosition = camera.GetPosition();
+
+	for (const auto& object : scene.GetObjects())
+	{
+		const StageAreaComponent* stageArea =
+			object->GetComponent<StageAreaComponent>();
+
+		if (stageArea == nullptr)
+		{
+			continue;
+		}
+
+		const StageAreaComponent::Bounds areaBounds =
+			stageArea->GetStageBounds();
+
+		const StageAreaComponent::Bounds cameraBounds =
+			stageArea->GetCameraBounds();
+
+		const ImVec2 areaMin = WorldToScreen(
+			{ areaBounds.minX, areaBounds.maxY },
+			cameraPosition,
+			false);
+
+		const ImVec2 areaMax = WorldToScreen(
+			{ areaBounds.maxX, areaBounds.minY },
+			cameraPosition,
+			false);
+
+		const ImVec2 cameraMin = WorldToScreen(
+			{ cameraBounds.minX, cameraBounds.maxY },
+			cameraPosition,
+			false);
+
+		const ImVec2 cameraMax = WorldToScreen(
+			{ cameraBounds.maxX, cameraBounds.minY },
+			cameraPosition,
+			false);
+
+		// 水色：ステージエリア。名前を付けて区別できるようにする。
+		drawList->AddRect(
+			areaMin,
+			areaMax,
+			IM_COL32(0, 220, 255, 230),
+			0.0f,
+			0,
+			2.0f);
+
+		drawList->AddText(
+			{ areaMin.x + 4.0f, areaMin.y + 4.0f },
+			IM_COL32(0, 220, 255, 255),
+			object->GetName().c_str());
+
+		// 黄色：このエリア内でカメラが動ける範囲。
+		drawList->AddRect(
+			cameraMin,
+			cameraMax,
+			IM_COL32(255, 190, 0, 230),
+			0.0f,
+			0,
+			2.0f);
+	}
+}
+
 void EditorUI::DrawLayoutSave(SceneManager& sceneManager)
 {
 	ImGui::Begin("シーンセーブ");
@@ -1070,6 +1250,41 @@ GameObject* EditorUI::Pick(Scene& scene, const Camera2D& camera, const DirectX::
 		{
 			const bool isEmptyA = IsEmptyObject(*a);
 			const bool isEmptyB = IsEmptyObject(*b);
+
+			const bool isStageAreaA =
+				a->GetComponent<StageAreaComponent>() != nullptr;
+			const bool isStageAreaB =
+				b->GetComponent<StageAreaComponent>() != nullptr;
+
+			// 背景画像は RenderLayer::BackGround で判定する。
+			const auto isBackgroundImage = [](GameObject* object)
+				{
+					const AnimatorComponent* animator =
+						object->GetComponent<AnimatorComponent>();
+
+					return animator != nullptr &&
+						animator->GetRenderLayer() == RenderLayer::BackGround;
+				};
+
+			const bool isBackgroundA = isBackgroundImage(a);
+			const bool isBackgroundB = isBackgroundImage(b);
+
+			// 通常オブジェクトを先に選び、
+			// 次にステージエリア、最後に背景画像を調べる。
+			const int priorityA =
+				isBackgroundA ? 2 : (isStageAreaA ? 1 : 0);
+			const int priorityB =
+				isBackgroundB ? 2 : (isStageAreaB ? 1 : 0);
+
+			if (priorityA != priorityB)
+			{
+				return priorityA < priorityB;
+			}
+
+			if (isStageAreaA != isStageAreaB)
+			{
+				return !isStageAreaA;
+			}
 
 			if (isEmptyA != isEmptyB)
 			{

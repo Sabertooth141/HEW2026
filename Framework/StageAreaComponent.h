@@ -6,6 +6,7 @@
 #include "IComponent.h"
 
 //ステージごとの範囲とその中でカメラが動ける範囲を管理する
+// 負の値を設定すると、カメラ範囲がエリア内側に狭まる。
 class StageAreaComponent :public IComponent
 {
 public:
@@ -95,10 +96,10 @@ public:
 		return bounds;
 	}
 
-	//指定位置がカメラ範囲内かどうか
-	bool ContainsCameraRenge(const DirectX::XMFLOAT3& position)const
+	// プレイヤーの位置がステージエリア内かどうか調べる。
+	bool ContainsPosition(const DirectX::XMFLOAT3& position) const
 	{
-		const Bounds bounds = GetCameraBounds();
+		const Bounds bounds = GetStageBounds();
 
 		return
 			position.x >= bounds.minX &&
