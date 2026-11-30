@@ -22,9 +22,31 @@
 #include "GoalComponent.h"
 #include "StaminaComponent.h"
 #include "AccelerationDeviceComponent.h"
+#include "StageAreaComponent.h"
 
 void RegisterPrefabs()
 {
+	//ステージ画像とカメラ範囲を持つエリア
+	PrefabRegistry::Instance().Register("stage_area", [](GameObject& object)
+	{
+			object.SetName("StageArea");
+
+			// ステージ背景画像を表示する。
+			auto& animator =
+				object.AddComponent<AnimatorComponent>(object.GetRenderer());
+
+			animator.SetRenderLayer(RenderLayer::BackGround);
+			animator.SetSortOrder(0);
+			animator.SetStatic(L"../../assets/mapdesign_s/1_s.png");
+
+			// 初期サイズ。配置後に編集モードのTransformから変更できる。
+			object.GetTransform()->SetScale(
+				{ 1920.0f, 1080.0f, 1.0f });
+
+			// ステージ範囲とカメラ範囲を管理する。
+			object.AddComponent<StageAreaComponent>();
+	});
+
 	// player
 	PrefabRegistry::Instance().Register("player", [](GameObject& object)
 	{
