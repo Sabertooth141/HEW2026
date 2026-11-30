@@ -163,4 +163,6 @@ private:
 	std::vector<HistoryEntry> redoHistory;
 	size_t historyLimit = 100;
 	ObjectSnapshot inspectorEditStart;
+
+	void DrawStageAreas(Scene& scene, const Camera2D& camera);
 };

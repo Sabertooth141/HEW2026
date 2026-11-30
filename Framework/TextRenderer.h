@@ -95,7 +95,7 @@ private:
 	float MeasureLine(std::string_view line, float scale);
 
 	void EnsureCapacity(Renderer& inRenderer, size_t vertexCount);
-	void FlushBatch(Renderer& renderer, const std::vector<TextVertex>& verts, DirectX::XMMATRIX view);
+	void FlushBatch(Renderer& renderer, const std::vector<TextVertex>& verts, DirectX::XMMATRIX view,DirectX::XMMATRIX projection);
 
 private:
 	Renderer& renderer; // glyphs are cached lazily, so drawing needs the device

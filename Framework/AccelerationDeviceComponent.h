@@ -20,6 +20,16 @@ public:
 		TryActivete(other);
 	}
 
+	bool IsStaminaRecoveryEnabled() const
+	{
+		return staminaRecoveryEnabled;
+	}
+
+	void SetStaminaRecoveryEnabled(bool enabled)
+	{
+		staminaRecoveryEnabled = enabled;
+	}
+
 private:
 	void TryActivete(const GameObject& other)
 	{
@@ -40,7 +50,14 @@ private:
 			return;
 		}
 
-		//const_castはポインタの方からconstを外して関数を呼ぶ
-		const_cast<PlayerController*>(playerController)->TryActivateAccelerationDevice(owner);
+		PlayerController* mutablePlayerController =const_cast<PlayerController*>(playerController);
+
+		if (mutablePlayerController->TryActivateAccelerationDevice(owner) &&
+			staminaRecoveryEnabled)
+		{
+			mutablePlayerController->RecoverStamina();
+		}
 	}
+
+	bool staminaRecoveryEnabled = true;
 };
