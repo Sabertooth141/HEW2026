@@ -17,7 +17,11 @@ public:
 	{
 		gravity = inGrav;
 	}
-
+	void SetMaxFallSpeed(float speed)
+	{
+		maxFallSpeed = speed;
+	}
+	float maxFallSpeed = 1200.f;
 	void SetVelocity(const DirectX::XMFLOAT2 vel)
 	{
 		// 休止中に移動速度が設定されたら、物理演算を再開する

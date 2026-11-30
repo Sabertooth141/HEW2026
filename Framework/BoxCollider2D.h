@@ -84,11 +84,22 @@ public:
 		offset = inOffset;
 	}
 
+	void SetIgnoreTransformScale(bool value)
+	{
+		ignoreTransformScale = value;
+	}
+	bool IsIgnoringTransformScale() const
+	{
+		return ignoreTransformScale;
+	}
 	// プレハブで作ったときの形から変更されているか（シーンJSONに保存するかの判定）
 	bool IsShapeModified() const
 	{
-		return halfExtents.x != defaultHalfExtents.x || halfExtents.y != defaultHalfExtents.y ||
-			offset.x != defaultOffset.x || offset.y != defaultOffset.y;
+		return ignoreTransformScale ||
+			halfExtents.x != defaultHalfExtents.x ||
+			halfExtents.y != defaultHalfExtents.y ||
+			offset.x != defaultOffset.x ||
+			offset.y != defaultOffset.y;
 	}
 
 	// プレハブで作ったときの形に戻す
@@ -104,4 +115,5 @@ private:
 	DirectX::XMFLOAT2 offset;
 	DirectX::XMFLOAT2 defaultHalfExtents;
 	DirectX::XMFLOAT2 defaultOffset;
+	bool ignoreTransformScale = false;
 };

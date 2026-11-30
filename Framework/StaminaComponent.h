@@ -1,123 +1,140 @@
+
+
 #pragma once
 
 #include <algorithm>
-
 #include "MonoBehavior.h"
 
-//スタミナの所持量、消費、回復を管理（仮で作ったものなので消していいです、消した場合は加速装置の方の修正しといてください）
-class StaminaComponent :public MonoBehavior
+class StaminaComponent : public MonoBehavior
 {
 public:
-	//スタミナの最大量を設定
-	void SetMaxStamina(float amount)
-	{
-		maxStamina = std::max(0.0f, amount);
-		currentStamina = std::min(currentStamina, maxStamina);
-	}
-	
-	//ダッシュなどのアクションに必要な最低スタミナ量
-	void SetMinimumActivationAmount(float amount)
-	{
-		minimumActivationAmount = std::max(0.0f, amount);
-	}
+    // 毎フレームのスタミナ更新
+    void Update(float deltaTime) override;
 
-	//通常時の一秒あたりの回復量
-	void SetRecoveryPerSecond(float amount)
-	{
-		recoveryPerSecond = std::max(0.0f, amount);
-	}
+    // ダッシュを開始できるか確認
+    bool CanStartDash() const;
 
-	float GetCurrentStamina() const
-	{
-		return currentStamina;
-	}
+    // ダッシュ開始
+    bool StartDash();
 
-	float GetMaxStamina() const
-	{
-		return maxStamina;
-	}
+    // ダッシュ終了
+    void StopDash();
 
-	float GetRatio() const
-	{
-		if (maxStamina <= 0.0f)
-		{
-			return 0.0f;
-		}
+    // スタミナを消費
+    void Consume(float amount);
 
-		return std::clamp(currentStamina / maxStamina, 0.0f, 1.0f);
-	}
+    // 最大スタミナを設定
+    void SetMaxStamina(float amount)
+    {
+        maxStamina = std::max(0.0f, amount);
+        currentStamina = std::min(currentStamina, maxStamina);
+    }
 
-	bool IsEmpty() const
-	{
-		return currentStamina <= 0.0f;
-	}
+    // アクションに必要な最低スタミナ量を設定
+    void SetMinimumActivationAmount(float amount)
+    {
+        minimumActivationAmount = std::max(0.0f, amount);
+    }
 
-	//スタミナの残量がダッシュなどが可能な最低量に達しているか
-	bool CanStartAction() const
-	{
-		return currentStamina >= minimumActivationAmount;
-	}
+    // 通常時の毎秒回復量を設定
+    void SetRecoveryPerSecond(float amount)
+    {
+        recoveryPerSecond = std::max(0.0f, amount);
+    }
 
-	//ジャンプ、スライディングなど、一回分の消費
-	bool TryConsume(float amount)
-	{
-		if (amount < -0.0f || !CanStartAction() || currentStamina < amount)
-		{
-			return false;
-		}
+    // 現在のスタミナを取得
+    float GetCurrentStamina() const
+    {
+        return currentStamina;
+    }
 
-		currentStamina = std::max(0.0f, currentStamina - amount);
-		return true;
-	}
+    // 最大スタミナを取得
+    float GetMaxStamina() const
+    {
+        return maxStamina;
+    }
 
-	// ダッシュ中など、継続的な消費に使う。
-	// 消費後にスタミナが残っていれば true、0なら false。
-	bool Drain(float amount)
-	{
-		if (amount > 0.0f)
-		{
-			currentStamina =
-				std::max(0.0f, currentStamina - amount);
-		}
+    // スタミナ残量の割合を取得
+    float GetRatio() const
+    {
+        if (maxStamina <= 0.0f) return 0.0f;
+        return std::clamp(currentStamina / maxStamina, 0.0f, 1.0f);
+    }
 
-		return !IsEmpty();
-	}
+    // スタミナ切れか確認
+    bool IsEmpty() const
+    {
+        return currentStamina <= 0.0f;
+    }
 
-	// チェックポイントや加速装置などから直接回復する。
-	void Recover(float amount)
-	{
-		if (amount <= 0.0f)
-		{
-			return;
-		}
+    // 最低発動量以上あるか確認
+    bool CanStartAction() const
+    {
+        return currentStamina >= minimumActivationAmount;
+    }
 
-		currentStamina =
-			std::min(maxStamina, currentStamina + amount);
-	}
+    // 一回分のスタミナ消費
+    bool TryConsume(float amount)
+    {
+        if (amount < 0.0f || !CanStartAction() || currentStamina < amount)
+            return false;
 
-	// 自然回復を有効・無効にする。
-	// 後でプレイヤー側から「ダッシュしていない間だけ有効」に設定する。
-	void SetRecoveryEnabled(bool enabled)
-	{
-		isRecoveryEnabled = enabled;
-	}
+        currentStamina = std::max(0.0f, currentStamina - amount);
+        return true;
+    }
 
-	void Update(float deltaTime) override
-	{
-		if (!isRecoveryEnabled || deltaTime <= 0.0f)
-		{
-			return;
-		}
+    // 継続的なスタミナ消費
+    bool Drain(float amount)
+    {
+        if (amount > 0.0f)
+            currentStamina = std::max(0.0f, currentStamina - amount);
 
-		Recover(recoveryPerSecond * deltaTime);
-	}
+        return !IsEmpty();
+    }
+
+    // 指定量を回復
+    void Recover(float amount)
+    {
+        if (amount <= 0.0f) return;
+        currentStamina = std::min(maxStamina, currentStamina + amount);
+    }
+
+    // スタミナを最大まで回復
+    void RecoverAll();
+
+    // 自然回復の有効・無効
+    void SetRecoveryEnabled(bool enabled)
+    {
+        isRecoveryEnabled = enabled;
+    }
+
+    // ダッシュ中か確認
+    bool IsDashing() const
+    {
+        return isDashing;
+    }
+
+    // ダッシュがスタミナ切れで終了したか
+    bool IsDashDepleted() const
+    {
+        return dashDepleted;
+    }
+
+    // 設定値
+    float maxStamina = 100.f;
+    float dashDrainPerSecond = 25.f;
+    float recoveryPerSecond = 20.f;
+    float minimumDashStamina = 20.f;
+    float wallKickCost = 15.f;
+    float slideCost = 20.f;
+    float dashJumpCost = 10.f;
 
 private:
-	float maxStamina = 100.0f;
-	float currentStamina = 100.0f;
+    float currentStamina = 100.f;
+    float minimumActivationAmount = 10.f;
 
-	float minimumActivationAmount = 10.0f;
-	float recoveryPerSecond = 20.0f;
-
-	bool isRecoveryEnabled = true;
+    bool isDashing = false;
+    bool dashDepleted = false;
+    bool isRecoveryEnabled = true;
 };
+

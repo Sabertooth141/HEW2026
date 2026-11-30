@@ -548,6 +548,22 @@ void EditorUI::DrawInspector(Scene& scene)
 			1000.0f
 		);
 
+		// スライディング設定
+		ImGui::DragFloat(
+			"スライド中のコライダー高さ",
+			&player->slideColliderHeight,
+			0.5f,
+			1.0f,
+			200.0f
+		);
+		ImGui::DragFloat(
+			"スライディング継続時間",
+			&player->slideDuration,
+			0.01f,
+			0.05f,
+			5.0f
+		);
+
 		jumpSettingsChanged |= ImGui::DragFloat(
 			"最高地点までの時間",
 			&player->jumpToApexTime,
@@ -568,15 +584,150 @@ void EditorUI::DrawInspector(Scene& scene)
 			player->horizontalInertia = horizontalInertia;
 		}
 
-		
+		// ダッシュ・壁・スライド設定
+		ImGui::DragFloat(
+			"ダッシュ速度倍率",
+			&player->dashSpeedMultiplier,
+			0.01f,
+			0.1f,
+			5.0f
+		);
+
+		// 壁登り速度倍率
+		ImGui::DragFloat(
+			"壁登り速度倍率",
+			&player->wallClimbSpeedMultiplier,
+			0.01f,
+			0.1f,
+			5.0f
+		);
+
+		// 壁キック速度
+		ImGui::DragFloat(
+			"壁キック速度",
+			&player->WalllockedPower,
+			1.0f,
+			1.0f,
+			2000.0f
+		);
+
+		// 壁キック角度
+		ImGui::DragFloat(
+			"壁キック角度",
+			&player->wallKickAngle,
+			1.0f,
+			1.0f,
+			89.0f
+		);
+
+		// スライディング速度倍率
+		ImGui::DragFloat(
+			"スライディング速度倍率",
+			&player->slideSpeedMultiplier,
+			0.01f,
+			0.1f,
+			5.0f
+		);
+
+		ImGui::DragFloat(
+			"コヨーテタイム",
+			&player->coyoteTime,
+			0.01f,
+			0.0f,
+			2.0f
+		);
+
+		ImGui::DragFloat(
+			"最大落下速度",
+			&player->maxFallSpeed,
+			1.0f,
+			1.0f,
+			3000.0f
+		);
+
+		// スタミナ設定
+		if (auto* stamina = selectedObjRef.GetComponent<StaminaComponent>())
+		{
+			ImGui::Separator();
+			ImGui::Text("スタミナ設定");
+
+			ImGui::DragFloat(
+				"最大スタミナ",
+				&stamina->maxStamina,
+				1.0f,
+				1.0f,
+				1000.0f
+			);
+
+			ImGui::DragFloat(
+				"ダッシュ開始最低スタミナ",
+				&stamina->minimumDashStamina,
+				1.0f,
+				0.0f,
+				1000.0f
+			);
+
+			ImGui::DragFloat(
+				"ダッシュ毎秒消費量",
+				&stamina->dashDrainPerSecond,
+				0.5f,
+				0.0f,
+				1000.0f
+			);
+
+			ImGui::DragFloat(
+				"スタミナ毎秒回復量",
+				&stamina->recoveryPerSecond,
+				0.5f,
+				0.0f,
+				1000.0f
+			);
+
+			ImGui::DragFloat(
+				"ダッシュジャンプ消費量",
+				&stamina->dashJumpCost,
+				0.5f,
+				0.0f,
+				1000.0f
+			);
+
+			ImGui::DragFloat(
+				"壁キック消費量",
+				&stamina->wallKickCost,
+				0.5f,
+				0.0f,
+				1000.0f
+			);
+
+			ImGui::DragFloat(
+				"スライド消費量",
+				&stamina->slideCost,
+				0.5f,
+				0.0f,
+				1000.0f
+			);
+		}
 
 		if (auto* speedBoost = selectedObjRef.GetComponent<SpeedBoostComponent>())
 		{
-			float acceleration = speedBoost->GetSpeedIncreasePerStack();
-
-			if (ImGui::DragFloat("加速率", &acceleration, 0.01f, 0.f, 2.f))
+			if (ImGui::CollapsingHeader("段階ごとの加算速度"))
 			{
-				speedBoost->SetSpeedIncreasePerStack(acceleration);
+				for (int i = 1; i <= SpeedBoostComponent::MaxAbilityStack; ++i)
+				{
+					float acceleration = speedBoost->GetSpeedIncrease(i);
+
+					std::string label = std::to_string(i) + "段階目";
+
+					if (ImGui::DragFloat(
+						label.c_str(),
+						&acceleration,
+						0.1f,
+						0.0f,
+						100.0f))
+					{
+						speedBoost->SetSpeedIncrease(i, acceleration);
+					}
+				}
 			}
 		}
 
@@ -592,7 +743,8 @@ void EditorUI::DrawInspector(Scene& scene)
 					"壁のぼり",
 					"壁破壊",
 					"急降下",
-					"空中走行"
+					"空中走行",
+					"空中歩行１マス"
 				};
 
 				const SpeedBoostComponent::BoostAbility abilities[] =
@@ -600,7 +752,8 @@ void EditorUI::DrawInspector(Scene& scene)
 					SpeedBoostComponent::BoostAbility::WallClimb,//壁のぼり
 					SpeedBoostComponent::BoostAbility::BreakWall,//壁破壊
 					SpeedBoostComponent::BoostAbility::Dive,//急降下
-					SpeedBoostComponent::BoostAbility::AirRun
+					SpeedBoostComponent::BoostAbility::AirRun,
+					SpeedBoostComponent::BoostAbility::LedgeHang
 				};
 
 				for (int stack = 1; stack <= SpeedBoostComponent::MaxAbilityStack; ++stack)
@@ -649,6 +802,14 @@ void EditorUI::DrawInspector(Scene& scene)
 			}
 
 			// サイズ・オフセットはスケールに対する比率（サイズ 1 = オブジェクトと同じ大きさ）
+
+			bool ignoreScale = col->IsIgnoringTransformScale();
+
+			if (ImGui::Checkbox("見た目のスケールとコライダーを独立させる", &ignoreScale))
+			{
+				col->SetIgnoreTransformScale(ignoreScale);
+			}
+
 			bool isShapeChanged = false;
 
 			const DirectX::XMFLOAT2 halfExtents = col->GetHalfExtents();
