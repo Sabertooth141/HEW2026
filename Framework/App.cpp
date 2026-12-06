@@ -135,10 +135,23 @@ void App::Draw(float deltaTime)
 		!editor.IsEditMode() &&
 		!editor.IsPaused();
 
-	renderer.Set2DViewRange(
-		useGameplayZoom
-		? CameraController::gameplayViewRange
-		: 1.0f);
+	float gameplayViewRange =CameraController::defaultGameplayViewRange;
+
+	if (Scene* currentScene = sceneManager.GetCurrScene())
+	{
+		for (const auto& object : currentScene->GetObjects())
+		{
+			const CameraController* cameraController =object->GetComponent<CameraController>();
+
+			if (cameraController != nullptr)
+			{
+				gameplayViewRange =cameraController->GetGameplayViewRange();
+				break;
+			}
+		}
+	}
+
+	renderer.Set2DViewRange(useGameplayZoom ? gameplayViewRange : 1.0f);
 
 	renderer.SetView(camera.GetView());
 	renderer.Set2DMode();

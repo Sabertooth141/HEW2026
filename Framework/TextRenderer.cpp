@@ -319,11 +319,11 @@ void TextRenderer::Flush(Renderer& inRenderer)
 	inRenderer.Set2DMode();
 
 	// world labels first, HUD on top
-	FlushBatch(inRenderer, worldVerts, inRenderer.GetView());
-	FlushBatch(inRenderer, screenVerts, DirectX::XMMatrixIdentity());
+	FlushBatch(inRenderer, worldVerts, inRenderer.GetView(),inRenderer.GetProj());
+	FlushBatch(inRenderer, screenVerts, DirectX::XMMatrixIdentity(),inRenderer.GetUIProj());
 }
 
-void TextRenderer::FlushBatch(Renderer& inRenderer, const std::vector<TextVertex>& verts, DirectX::XMMATRIX view)
+void TextRenderer::FlushBatch(Renderer& inRenderer, const std::vector<TextVertex>& verts, DirectX::XMMATRIX view,DirectX::XMMATRIX projection)
 {
 	if (verts.empty())
 	{
@@ -344,7 +344,7 @@ void TextRenderer::FlushBatch(Renderer& inRenderer, const std::vector<TextVertex
 		TextTransforms t;
 		t.model = DirectX::XMMatrixIdentity();
 		t.view = DirectX::XMMatrixTranspose(view);
-		t.projection = DirectX::XMMatrixTranspose(inRenderer.GetProj());
+		t.projection = DirectX::XMMatrixTranspose(projection);
 
 		D3D11_MAPPED_SUBRESOURCE msr;
 		ctx->Map(transformCBuffer.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &msr);

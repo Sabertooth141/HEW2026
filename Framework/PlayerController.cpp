@@ -2156,8 +2156,5 @@ bool PlayerController::TryActivateAccelerationDevice(const GameObject* device)
 	//既存の加速処理でスタックを増やす
 	speedBoost->AddStack();
 
-	//加速と同時に一度だけスタミナ回復
-	RecoverStamina();
-
 	return true;
 }

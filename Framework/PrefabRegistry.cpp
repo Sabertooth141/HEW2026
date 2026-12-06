@@ -23,9 +23,23 @@
 #include "GoalComponent.h"
 #include "StaminaComponent.h"
 #include "AccelerationDeviceComponent.h"
+#include "StageAreaComponent.h"
 
 void RegisterPrefabs()
 {
+	//ステージ画像とカメラ範囲を持つエリア
+	PrefabRegistry::Instance().Register("stage_area", [](GameObject& object)
+	{
+			object.SetName("StageArea");
+
+			// 初期サイズ。配置後に編集モードのTransformから変更できる。
+			object.GetTransform()->SetScale(
+				{ 1920.0f, 1080.0f, 1.0f });
+
+			// ステージ範囲とカメラ範囲を管理する。
+			object.AddComponent<StageAreaComponent>();
+	});
+
 	// player
 	PrefabRegistry::Instance().Register("player", [](GameObject& object)
 	{
@@ -239,8 +253,8 @@ void RegisterPrefabs()
 
 			// 当たり判定
 			object.AddComponent<BoxCollider2D>(
-				DirectX::XMFLOAT2(0.5f, 0.5f),
-				DirectX::XMFLOAT2(0.0f, 0.0f),
+				DirectX::XMFLOAT2(0.5f, 1.0f/3.0f),
+				DirectX::XMFLOAT2(0.0f, -1.0f/6.0f),
 				true,
 				*object.GetTransform());
 		});

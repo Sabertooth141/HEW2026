@@ -13,6 +13,10 @@
 #include "Rigidbody2DComponent.h"
 #include "WarpComponent.h"
 #include "StaminaComponent.h"
+#include "StageAreaComponent.h"
+#include "CameraController.h"
+#include "CheckpointComponent.h"
+#include "AccelerationDeviceComponent.h"
 
 namespace
 {
@@ -228,6 +232,53 @@ playerSettings["maxFallSpeed"] = Round3(player->maxFallSpeed);
 				Float3ToJson(warp->GetTargetPosition());
 
 			entry["warpSettings"] = std::move(warpSettings);
+		}
+
+		//ステージエリアごとのカメラ範囲を保存
+		if (const StageAreaComponent* stageArea = obj.GetComponent<StageAreaComponent>())
+		{
+			nlohmann::ordered_json settings;
+
+			settings["cameraLeftExtension"] = Round3(stageArea->GetCameraLeftExtension());
+			settings["cameraRightExtension"] = Round3(stageArea->GetCameraRightExtension());
+			settings["cameraBottomExtension"] = Round3(stageArea->GetCameraBottomExtension());
+			settings["cameraTopExtension"] = Round3(stageArea->GetCameraTopExtension());
+
+			entry["stageAreaSettings"] = std::move(settings);
+		}
+
+		// プレイヤーに付いているカメラ設定をシーンへ保存する。
+		if (const CameraController* cameraController =
+			obj.GetComponent<CameraController>())
+		{
+			nlohmann::ordered_json settings;
+
+			settings["followSharpness"] =
+				Round3(cameraController->GetFollowSharpness());
+
+			settings["transitionDuration"] =
+				Round3(cameraController->GetTransitionDuration());
+
+			settings["gameplayViewRange"] = Round3(cameraController->GetGameplayViewRange());
+
+			entry["cameraControllerSettings"] =
+				std::move(settings);
+		}
+
+		if (const CheckpointComponent* checkpoint =obj.GetComponent<CheckpointComponent>())
+		{
+			nlohmann::ordered_json settings;
+			settings["staminaRecoveryEnabled"] =checkpoint->IsStaminaRecoveryEnabled();
+
+			entry["checkpointSettings"] =std::move(settings);
+		}
+
+		if (const AccelerationDeviceComponent* device =obj.GetComponent<AccelerationDeviceComponent>())
+		{
+			nlohmann::ordered_json settings;
+			settings["staminaRecoveryEnabled"] =device->IsStaminaRecoveryEnabled();
+
+			entry["accelerationDeviceSettings"] =std::move(settings);
 		}
 
 		objects.push_back(std::move(entry));
@@ -728,6 +779,107 @@ SceneLayout::Result SceneLayout::Load(Scene& scene, const std::string& sceneName
 					JsonToFloat3(*targetIt, targetPosition))
 				{
 					warp->SetTargetPosition(targetPosition);
+				}
+			}
+		}
+
+		//保存済みのカメラ範囲をステージエリアへ
+		const auto stageAreaSettingIt = entry.find("stageAreaSettings");
+
+		if (stageAreaSettingIt != entry.end() && stageAreaSettingIt->is_object())
+		{
+			if (StageAreaComponent* stageArea = obj->GetComponent<StageAreaComponent>())
+			{
+				float left = stageArea->GetCameraLeftExtension();
+				float right = stageArea->GetCameraRightExtension();
+				float bottom = stageArea->GetCameraBottomExtension();
+				float top = stageArea->GetCameraTopExtension();
+
+				const auto readNumber = [&](const char* key, float& value)
+				{
+					const auto it = stageAreaSettingIt->find(key);
+
+					if (it != stageAreaSettingIt->end() && it->is_number())
+					{
+						value = it->get<float>();
+					}
+				};
+
+				readNumber("cameraLeftExtension", left);
+				readNumber("cameraRightExtension", right);
+				readNumber("cameraBottomExtension", bottom);
+				readNumber("cameraTopExtension", top);
+
+				stageArea->SetCameraExtensions(left, right, bottom, top);
+			}
+		}
+
+		// 保存済みのカメラ設定をプレイヤーへ戻す。
+		const auto cameraSettingsIt =
+			entry.find("cameraControllerSettings");
+
+		if (cameraSettingsIt != entry.end() &&
+			cameraSettingsIt->is_object())
+		{
+			if (CameraController* cameraController =
+				obj->GetComponent<CameraController>())
+			{
+				float followSharpness =
+					cameraController->GetFollowSharpness();
+
+				float transitionDuration =
+					cameraController->GetTransitionDuration();
+
+				float viewRange = cameraController->GetGameplayViewRange();
+
+				const auto readNumber =
+					[&](const char* key, float& value)
+					{
+						const auto it = cameraSettingsIt->find(key);
+
+						if (it != cameraSettingsIt->end() &&
+							it->is_number())
+						{
+							value = it->get<float>();
+						}
+					};
+
+				readNumber("followSharpness", followSharpness);
+				readNumber("transitionDuration", transitionDuration);
+				readNumber("gameplayViewRange", viewRange);
+
+				cameraController->SetFollowSharpness(followSharpness);
+				cameraController->SetTransitionDuration(transitionDuration);
+				cameraController->SetGameplayViewRange(viewRange);
+			}
+		}
+
+		const auto checkpointSettingsIt =entry.find("checkpointSettings");
+
+		if (checkpointSettingsIt != entry.end() &&checkpointSettingsIt->is_object())
+		{
+			if (CheckpointComponent* checkpoint =obj->GetComponent<CheckpointComponent>())
+			{
+				const auto recoveryIt =checkpointSettingsIt->find("staminaRecoveryEnabled");
+
+				if (recoveryIt != checkpointSettingsIt->end() &&recoveryIt->is_boolean())
+				{
+					checkpoint->SetStaminaRecoveryEnabled(recoveryIt->get<bool>());
+				}
+			}
+		}
+
+		const auto accelerationSettingsIt =entry.find("accelerationDeviceSettings");
+
+		if (accelerationSettingsIt != entry.end() &&accelerationSettingsIt->is_object())
+		{
+			if (AccelerationDeviceComponent* device =obj->GetComponent<AccelerationDeviceComponent>())
+			{
+				const auto recoveryIt =accelerationSettingsIt->find("staminaRecoveryEnabled");
+
+				if (recoveryIt != accelerationSettingsIt->end() &&recoveryIt->is_boolean())
+				{
+					device->SetStaminaRecoveryEnabled(recoveryIt->get<bool>());
 				}
 			}
 		}

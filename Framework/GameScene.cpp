@@ -166,7 +166,7 @@ void GameScene::OnDrawUI(TextRenderer& text)
 
 		text.DrawScreen(
 			segment,
-			{ 350.0f+i*(segmentWidth+spacing),190.0f},
+			{ 50.0f+i*(segmentWidth+spacing),45.0f},
 			filled?staminaColor:emptyColor,
 			scale,
 			TextAlign::Left
