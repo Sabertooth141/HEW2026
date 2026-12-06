@@ -47,30 +47,45 @@ void Rigidbody2DComponent::ApplyImpulse(DirectX::XMFLOAT2 impulse, DirectX::XMFL
 
 void Rigidbody2DComponent::Integrate(const float deltaTime)
 {
+	IntegrateVelocity(deltaTime);
+	IntegratePosition(deltaTime);
+}
+
+void Rigidbody2DComponent::IntegrateVelocity(const float deltaTime)
+{
 	if (isStatic || isSleeping)
 	{
 		return;
 	}
 
-	// integrate forces
+	// 力と重力で速度を更新
 	velocity.x += accumulatedForce.x * invMass * deltaTime;
 	velocity.y += (accumulatedForce.y * invMass - gravity) * deltaTime;
 	angularVel += accumulatedTorque * invInertia * deltaTime;
 
-	// framerate-independent damping
+	// 1フレーム分の減衰
 	const float linDamp = 1.0f / (1.0f + linearDampening * deltaTime);
 	const float angDamp = 1.0f / (1.0f + angularDampening * deltaTime);
+
 	velocity.x *= linDamp;
 	velocity.y *= linDamp;
 	angularVel *= angDamp;
 
-	// 落下速度の上限を設定する（Y方向の下向きはマイナス）
+	// 落下速度の上限
 	velocity.y = std::max(velocity.y, -maxFallSpeed);
 
-	// tiny snap, only to kill drift — NOT a sleep threshold
+	// 微小速度を補正
 	if (std::abs(velocity.x) < snapEpsilon) velocity.x = 0.f;
 	if (std::abs(velocity.y) < snapEpsilon) velocity.y = 0.f;
 	if (std::abs(angularVel) < snapEpsilon) angularVel = 0.f;
+}
+
+void Rigidbody2DComponent::IntegratePosition(const float deltaTime)
+{
+	if (isStatic || isSleeping)
+	{
+		return;
+	}
 
 	const DirectX::XMFLOAT3 currPos = transformComp.GetPosition();
 	const DirectX::XMFLOAT3 currRot = transformComp.GetRotation();

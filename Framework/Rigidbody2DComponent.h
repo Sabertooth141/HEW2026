@@ -147,6 +147,10 @@ public:
 	bool IsSleeping() const { return isSleeping; }
 	void MarkSupported() { hasSupport = true; }
 
+	// 速度の更新と座標の更新を分けて実行する
+	void IntegrateVelocity(float deltaTime);
+	void IntegratePosition(float deltaTime);
+
 
 private:
 	TransformComponent& transformComp;

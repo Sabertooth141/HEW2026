@@ -118,6 +118,9 @@ void UpdateJumpSettings();
 	void RecoverStamina();
 	bool TryActivateAccelerationDevice(const GameObject* device);
 
+	bool IsFacingRight() const;
+	void SetFacingRight(bool right);
+
 private:
 
 	enum class MovementMode
@@ -162,7 +165,7 @@ private:
 	float slideTimer = 0.f;
 
 
-
+	bool hasHitCeilingFromBelow = false;
 	
 
 	// スライドする方向
@@ -252,6 +255,8 @@ private:
 	SpeedBoostComponent* speedBoost = nullptr;
 
 	bool hasUsedAirRunJump = false;
+
+	float slideMoveSpeed = 0.f;
 
 	void WarpToPosition(const DirectX::XMFLOAT3& position);
 

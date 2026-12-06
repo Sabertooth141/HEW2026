@@ -73,6 +73,9 @@ private:
 		Rigidbody2DComponent* rigidbody = nullptr;
 		Collider2D* collider = nullptr;
 		GameObject* gameObject = nullptr;
+
+		// 移動前の位置を保存する
+		DirectX::XMFLOAT3 previousPosition = { 0.f, 0.f, 0.f };
 	};
 
 	// grid
