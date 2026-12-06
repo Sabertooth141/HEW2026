@@ -77,6 +77,17 @@ void PhysicsSystem::Update(const float deltaTime)
 	Clock::time_point mark = start;
 
 	// 1. integrate
+
+	// 移動する前の位置を保存する
+	for (Entry& entry : entries)
+	{
+		if (entry.rigidbody)
+		{
+			entry.previousPosition =
+				entry.rigidbody->GetTransformComp().GetPosition();
+		}
+	}
+
 	IntegrateForces(deltaTime);
 	debugStats.integrateMs = Lap(mark);
 
@@ -244,14 +255,54 @@ void PhysicsSystem::ProcessPairs(const std::vector<EntryPair>& candidates)
 		{
 			continue;
 		}
-
-
-		// 片方向足場の判定
+		// プレイヤーと壁の衝突を確認
 		const bool aIsPlayer =
 			pair.a->gameObject->GetTag() == ObjectTag::PLAYER;
 
 		const bool bIsPlayer =
 			pair.b->gameObject->GetTag() == ObjectTag::PLAYER;
+
+		const bool aIsWall =
+			pair.a->gameObject->GetTag() == ObjectTag::GROUND ||
+			pair.a->gameObject->GetTag() == ObjectTag::BLOCK;
+
+		const bool bIsWall =
+			pair.b->gameObject->GetTag() == ObjectTag::GROUND ||
+			pair.b->gameObject->GetTag() == ObjectTag::BLOCK;
+
+		if ((aIsPlayer && bIsWall) || (bIsPlayer && aIsWall))
+		{
+			// プレイヤー側のEntryを取得
+			Entry* player = aIsPlayer ? pair.a : pair.b;
+
+			// プレイヤーから壁に向かう法線を取得
+			DirectX::XMFLOAT2 playerToWallNormal =
+				aIsPlayer
+				? manifold->normal
+				: DirectX::XMFLOAT2{
+					-manifold->normal.x,
+					-manifold->normal.y
+			};
+
+			// 横方向から壁にぶつかった場合だけ戻す
+			if (std::abs(playerToWallNormal.x) > 0.5f)
+			{
+				auto position =
+					player->rigidbody->GetTransformComp().GetPosition();
+
+				// 移動前のX座標に戻す
+				position.x = player->previousPosition.x;
+
+				player->rigidbody->GetTransformComp().SetPosition(position);
+
+				// 壁に向かう横方向の速度を止める
+				auto velocity = player->rigidbody->GetVelocity();
+				velocity.x = 0.f;
+				player->rigidbody->SetVelocity(velocity);
+			}
+		}
+
+
 
 		const bool aIsOneWay =
 			pair.a->gameObject->GetTag() == ObjectTag::ONE_WAY_PLATFORM;

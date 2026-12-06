@@ -128,10 +128,11 @@ public:
     float wallKickCost = 15.f;
     float slideCost = 20.f;
     float dashJumpCost = 10.f;
+    float minimumActivationAmount = 10.f;
 
 private:
     float currentStamina = 100.f;
-    float minimumActivationAmount = 10.f;
+    
 
     bool isDashing = false;
     bool dashDepleted = false;

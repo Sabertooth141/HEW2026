@@ -537,6 +537,22 @@ void EditorUI::DrawInspector(Scene& scene)
 			player->moveSpeed = speed;
 		}
 
+		// プレイヤーの向き
+		int facingDirection = player->IsFacingRight() ? 0 : 1;
+
+		const char* facingItems[] = {
+			"右向き",
+			"左向き"
+		};
+
+		if (ImGui::Combo(
+			"プレイヤーの向き",
+			&facingDirection,
+			facingItems,
+			IM_ARRAYSIZE(facingItems)))
+		{
+			player->SetFacingRight(facingDirection == 0);
+		}
 
 		bool jumpSettingsChanged = false;
 
@@ -706,6 +722,14 @@ void EditorUI::DrawInspector(Scene& scene)
 				0.0f,
 				1000.0f
 			);
+
+			ImGui::DragFloat(
+				"今は使われていないアクション開始最低スタミナ",
+				&stamina->minimumActivationAmount,
+				1.0f,
+				0.0f,
+				1000.0f
+			);
 		}
 
 		if (auto* speedBoost = selectedObjRef.GetComponent<SpeedBoostComponent>())
@@ -723,7 +747,7 @@ void EditorUI::DrawInspector(Scene& scene)
 						&acceleration,
 						0.1f,
 						0.0f,
-						100.0f))
+						10000.0f))
 					{
 						speedBoost->SetSpeedIncrease(i, acceleration);
 					}

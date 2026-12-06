@@ -106,6 +106,9 @@ SceneLayout::Result SceneLayout::Save(const Scene& scene, const std::string& sce
 
 			// 移動速度を保存
 			playerSettings["moveSpeed"] = Round3(player->moveSpeed);
+
+			// プレイヤーの向きを保存
+			playerSettings["isFacingRight"] = player->IsFacingRight();
 			// スライディング中のコライダー高さを保存
 			playerSettings["slideColliderHeight"] =Round3(player->slideColliderHeight);
 
@@ -143,6 +146,7 @@ playerSettings["maxFallSpeed"] = Round3(player->maxFallSpeed);
 
 				staminaSettings["maxStamina"] = Round3(stamina->maxStamina);
 				staminaSettings["minimumDashStamina"] = Round3(stamina->minimumDashStamina);
+				staminaSettings["minimumActivationAmount"] = Round3(stamina->minimumActivationAmount);
 				staminaSettings["dashDrainPerSecond"] = Round3(stamina->dashDrainPerSecond);
 				staminaSettings["recoveryPerSecond"] = Round3(stamina->recoveryPerSecond);
 				staminaSettings["dashJumpCost"] = Round3(stamina->dashJumpCost);
@@ -150,6 +154,7 @@ playerSettings["maxFallSpeed"] = Round3(player->maxFallSpeed);
 				staminaSettings["slideCost"] = Round3(stamina->slideCost);
 
 				playerSettings["stamina"] = std::move(staminaSettings);
+
 			}
 
 			// 加速能力の設定を保存
@@ -470,6 +475,16 @@ SceneLayout::Result SceneLayout::Load(Scene& scene, const std::string& sceneName
 					player->moveSpeed = speedIt->get<float>();
 				}
 
+
+				// プレイヤーの向きを読み込み
+				const auto facingIt =
+					playerSettingsIt->find("isFacingRight");
+
+				if (facingIt != playerSettingsIt->end() &&
+					facingIt->is_boolean())
+				{
+					player->SetFacingRight(facingIt->get<bool>());
+				}
 				// スライディング中のコライダー高さを復元
 				const auto slideColliderHeightIt =
 					playerSettingsIt->find("slideColliderHeight");
@@ -716,6 +731,10 @@ SceneLayout::Result SceneLayout::Load(Scene& scene, const std::string& sceneName
 						if (settings.contains("minimumDashStamina") &&
 							settings["minimumDashStamina"].is_number())
 							stamina->minimumDashStamina = settings["minimumDashStamina"].get<float>();
+
+						if (settings.contains("minimumActivationAmount") &&
+							settings["minimumActivationAmount"].is_number())
+							stamina->minimumActivationAmount = settings["minimumActivationAmount"].get<float>();
 
 						if (settings.contains("dashDrainPerSecond") &&
 							settings["dashDrainPerSecond"].is_number())

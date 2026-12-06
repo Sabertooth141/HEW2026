@@ -73,7 +73,23 @@ void PlayerController::Awake()
 	//スタミナ
 	stamina = owner->GetComponent<StaminaComponent>();
 }
+bool PlayerController::IsFacingRight() const
+{
+	return isFacingRight;
+}
 
+void PlayerController::SetFacingRight(bool right)
+{
+	isFacingRight = right;
+
+	// 向きに合わせて待機アニメーションを変更
+	if (anim != nullptr)
+	{
+		anim->SetCurrAnimation(
+			isFacingRight ? "StaticRight" : "StaticLeft"
+		);
+	}
+}
 
 
 void PlayerController::UpdateJumpSettings()
@@ -425,8 +441,20 @@ void PlayerController::HandleSlideInput()
 	isSliding = true;
 	slideTimer = slideDuration;
 
-	// 最後に向いていた方向へ進む
-	slideDirection = isFacingRight ? 1.f : -1.f;
+// ダッシュの進行方向を引き継ぐ
+slideDirection = dashDirection;
+
+// 加速込みのダッシュ速度を取得
+float currentDashSpeed = moveSpeed;
+
+if (speedBoost != nullptr)
+{
+    currentDashSpeed = speedBoost->GetMoveSpeed(moveSpeed);
+}
+//スライドの倍率
+slideMoveSpeed =
+currentDashSpeed * dashSpeedMultiplier *
+1.4f * slideSpeedMultiplier;
 
 	// 当たり判定を縦に縮める
 	const float slideHalfHeight = slideColliderHeight * 0.5f;
@@ -476,17 +504,10 @@ void PlayerController::HandleSlideMovement(float deltaTime)
 
 	// 終了条件を満たすまでは、同じ方向へ滑り続ける
 	DirectX::XMFLOAT2 velocity = rb->GetVelocity();
-	float currentSpeed = moveSpeed;
 
-	if (speedBoost != nullptr)
-	{
-		currentSpeed = speedBoost->GetMoveSpeed(moveSpeed);
-	}
+	// スライド開始時に取得したダッシュ速度の1.2倍を維持する
+	velocity.x = slideDirection * slideMoveSpeed;
 
-	currentSpeed *= dashSpeedMultiplier;
-	currentSpeed *= slideSpeedMultiplier;
-
-	velocity.x = slideDirection * currentSpeed;
 	rb->SetVelocity(velocity);
 }
 
@@ -750,7 +771,7 @@ void PlayerController::HandleMovement(float deltaTime)
 	const bool isWallClimbInput =//isWallClombInputで壁のぼり出来る条件が揃ってるかみてる
 		hasWallClimbAbility &&
 		keyboard != nullptr &&
-		keyboard->KeyIsPressed(' ') &&//KeyzIsPressedがキー入力され続けてるか確認してる
+		keyboard->KeyIsPressed(' ') &&//キー入力され続けてるか確認してる
 		isTouchingWall &&
 		wallClimbDirection != 0.f &&
 		!isMovingAwayFromWall;
@@ -777,10 +798,9 @@ void PlayerController::HandleMovement(float deltaTime)
 				0.f
 				});
 		}
-		else
+		else if (hasHitCeilingFromBelow)
 		{
-			// 通常ジャンプなどで天井にぶつかった場合
-			// 少しだけその高さにとどまる
+			// 下から天井にぶつかった場合だけ高さを維持する
 			ceilingHangTimer = ceilingHangDuration;
 
 			// 重力を一時停止
@@ -792,6 +812,9 @@ void PlayerController::HandleMovement(float deltaTime)
 			rb->SetVelocity(velocity);
 		}
 	}
+
+	// 今回の天井衝突の判定を終えたので記録をリセット
+	hasHitCeilingFromBelow = false;
 
 	wasTouchingCeiling = isTouchingCeiling;
 
@@ -1335,6 +1358,17 @@ void PlayerController::OnCollisionEnter2D(const GameObject& other)
 			if (horizontalOverlap && hitSpike)
 			{
 				isDead = true;
+
+				// ダッシュを終了
+				isDashing = false;
+				dashDirection = 0.f;
+
+				// スタミナ側のダッシュも終了
+				if (stamina != nullptr)
+				{
+					stamina->StopDash();
+				}
+
 				rb->SetVelocity({ 0.f, 0.f });
 			}
 
@@ -1369,6 +1403,14 @@ void PlayerController::OnCollisionEnter2D(
 		-manifold.normal.x,
 		-manifold.normal.y
 	};
+
+	// 下から天井にぶつかった瞬間の速度を記録
+	if (normal.y < -0.5f &&
+		rb != nullptr &&
+		rb->GetVelocity().y > 0.f)
+	{
+		hasHitCeilingFromBelow = true;
+	}
 
 	// 壁との衝突か確認する
 	const bool isWallCollision = std::abs(normal.x) > 0.5f;
@@ -1544,6 +1586,11 @@ void PlayerController::SetCheckpoint(
 }
 void PlayerController::RespawnAtCheckPoint()
 {
+	if (isSliding)
+	{
+		EndSlide();
+	}
+
 	owner->GetTransform()->SetPosition(lastCheckpointPosition);
 
 	auto* cameraConroller = owner->GetComponent<CameraController>();
@@ -1567,6 +1614,7 @@ void PlayerController::RespawnAtCheckPoint()
 	isCeilingKnockback = false;
 	ceilingHangTimer = 0.f;
 	wasTouchingCeiling = false;
+	hasHitCeilingFromBelow = false;
 	isLedgeGraceRunning = false;
 	movementMode = MovementMode::Normal;
 	// 復帰時にダッシュ状態を解除する
@@ -1594,6 +1642,10 @@ void PlayerController::RespawnAtCheckPoint()
 
 void PlayerController::RespawnAtInitialPosition()
 {
+	if (isSliding)
+	{
+		EndSlide();
+	}
 	// プレイヤーをゲーム開始位置へ戻す。
 	owner->GetTransform()->SetPosition(initialPosition);
 
@@ -1619,6 +1671,7 @@ void PlayerController::RespawnAtInitialPosition()
 	isCeilingKnockback = false;
 	ceilingHangTimer = 0.f;
 	wasTouchingCeiling = false;
+	hasHitCeilingFromBelow = false;
 	isWallTopTransitioning = false;
 	hasWallTop = false;
 	coyoteTimer = 0.0f;
@@ -1864,6 +1917,16 @@ void PlayerController::Respawn()
 		rb->SetAngularVel(0.f);
 		rb->Wake();
 	}
+	// 天井衝突の状態をリセット
+	ceilingHangTimer = 0.f;
+	wasTouchingCeiling = false;
+	hasHitCeilingFromBelow = false;
+	isCeilingKnockback = false;
+
+	if (rb != nullptr)
+	{
+		rb->SetGravity(normalGravity);
+	}
 	isGrounded = false;
 	isDead = false;
 	auto* playerCollider = owner->GetComponent<BoxCollider2D>();
@@ -1911,6 +1974,7 @@ void PlayerController::WarpToPosition(const DirectX::XMFLOAT3& position)
 	isCeilingKnockback = false;
 	ceilingHangTimer = 0.0f;
 	wasTouchingCeiling = false;
+	hasHitCeilingFromBelow = false;
 	hasPreviousSurfaceNormal = false;
 	movementMode = MovementMode::Normal;
 
@@ -1963,8 +2027,8 @@ void PlayerController::HandleAutoWallClimb(float deltaTime)
 			DirectX::XMConvertToRadians(wallKickAngle);
 
 		rb->SetVelocity({
-			kickDirection * jumpPower * std::cos(angleRadians),
-			jumpPower * std::sin(angleRadians)
+			kickDirection * WalllockedPower * std::cos(angleRadians),
+			WalllockedPower * std::sin(angleRadians)
 			});
 
 		// 空中状態にする
