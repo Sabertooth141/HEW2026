@@ -121,6 +121,13 @@ void UpdateJumpSettings();
 	bool IsFacingRight() const;
 	void SetFacingRight(bool right);
 
+	//ジャンプを押した時間でジャンプの高さを
+	float maxJumpHoldTime = 0.2f;
+	float minJumpReleaseMultiplier = 0.35f;
+	      
+	bool isVariableJumpActive = false;
+	float jumpHoldTimer = 0.f;
+
 private:
 
 	enum class MovementMode
