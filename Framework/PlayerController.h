@@ -128,6 +128,8 @@ void UpdateJumpSettings();
 	bool isVariableJumpActive = false;
 	float jumpHoldTimer = 0.f;
 
+	bool isDashJumpHolding = false;
+
 private:
 
 	enum class MovementMode

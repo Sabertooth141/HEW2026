@@ -700,8 +700,8 @@ void EditorUI::DrawInspector(Scene& scene)
 			);
 
 			ImGui::DragFloat(
-				"ダッシュジャンプ消費量",
-				&stamina->dashJumpCost,
+				"ダッシュジャンプ毎秒消費量",
+				&stamina->dashJumpDrainPerSecond,
 				0.5f,
 				0.0f,
 				1000.0f

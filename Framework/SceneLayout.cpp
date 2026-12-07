@@ -149,7 +149,7 @@ playerSettings["maxFallSpeed"] = Round3(player->maxFallSpeed);
 				staminaSettings["minimumActivationAmount"] = Round3(stamina->minimumActivationAmount);
 				staminaSettings["dashDrainPerSecond"] = Round3(stamina->dashDrainPerSecond);
 				staminaSettings["recoveryPerSecond"] = Round3(stamina->recoveryPerSecond);
-				staminaSettings["dashJumpCost"] = Round3(stamina->dashJumpCost);
+				staminaSettings["dashJumpDrainPerSecond"] =Round3(stamina->dashJumpDrainPerSecond);
 				staminaSettings["wallKickCost"] = Round3(stamina->wallKickCost);
 				staminaSettings["slideCost"] = Round3(stamina->slideCost);
 
@@ -744,9 +744,10 @@ SceneLayout::Result SceneLayout::Load(Scene& scene, const std::string& sceneName
 							settings["recoveryPerSecond"].is_number())
 							stamina->recoveryPerSecond = settings["recoveryPerSecond"].get<float>();
 
-						if (settings.contains("dashJumpCost") &&
-							settings["dashJumpCost"].is_number())
-							stamina->dashJumpCost = settings["dashJumpCost"].get<float>();
+						if (settings.contains("dashJumpDrainPerSecond") &&
+							settings["dashJumpDrainPerSecond"].is_number())
+							stamina->dashJumpDrainPerSecond =
+							settings["dashJumpDrainPerSecond"].get<float>();
 
 						if (settings.contains("wallKickCost") &&
 							settings["wallKickCost"].is_number())
