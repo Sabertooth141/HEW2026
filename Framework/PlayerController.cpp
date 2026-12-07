@@ -1757,6 +1757,11 @@ void PlayerController::HandleJump(float deltaTime)
 
 			rb->SetVelocity(velocity);
 
+			//ジャンプの計測
+			jumpHoldTimer = 0.f;
+			isVariableJumpActive = true;
+
+
 			//ジャンプ時にジャンプ音を鳴らす
 			if (playerAudio != nullptr)
 			{
@@ -1775,6 +1780,47 @@ void PlayerController::HandleJump(float deltaTime)
 		}
 
 	}
+	const bool isJumpPressed = keyboard->KeyIsPressed(' ') ||
+		keyboard->KeyIsPressed('W') ||
+		keyboard->KeyIsPressed(VK_UP);
+
+	const bool isJumpReleased = keyboard->KeyIsReleased(' ') ||
+		keyboard->KeyIsReleased('W') ||
+		keyboard->KeyIsReleased(VK_UP);
+
+	if (isVariableJumpActive)
+	{
+		auto velocity = rb->GetVelocity();
+		if (velocity.y <= 0.f)
+		{
+			isVariableJumpActive = false;
+		}
+		//ボタンを押してる間
+		else if (isJumpPressed)
+		{
+			jumpHoldTimer += deltaTime;
+
+			if (jumpHoldTimer >= maxJumpHoldTime)
+			{
+				isVariableJumpActive = false;
+			}
+		}
+		//ボタンを離したとき
+		else if(isJumpReleased) {
+			const float holdRatio = std::clamp(jumpHoldTimer / std::max(maxJumpHoldTime, 0.001f), 0.f, 1.f);
+			const float releaseMultiplier = minJumpReleaseMultiplier +
+				(1.f - minJumpReleaseMultiplier) * holdRatio;
+
+			velocity.y *= releaseMultiplier;
+
+			rb->SetVelocity(velocity);
+
+			isVariableJumpActive = false;
+
+		}
+	}
+		
+
 }
 
 void PlayerController::OnCollisionStay2D(const GameObject& other)
