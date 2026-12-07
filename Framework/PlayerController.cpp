@@ -1746,11 +1746,7 @@ void PlayerController::HandleJump(float deltaTime)
 		keyboard->KeyIsTriggered(VK_UP)))
 	{
 		{
-			// ダッシュ中のジャンプでスタミナを消費
-			if (isDashing && stamina != nullptr)
-			{
-				stamina->Consume(stamina->dashJumpCost);
-			}
+			isDashJumpHolding = isDashing;
 
 			DirectX::XMFLOAT2 velocity = rb->GetVelocity();
 			velocity.y = jumpPower;
@@ -1804,6 +1800,14 @@ void PlayerController::HandleJump(float deltaTime)
 			{
 				isVariableJumpActive = false;
 			}
+
+			// ダッシュ中ジャンプの追加スタミナ消費
+			if (isDashJumpHolding && stamina != nullptr)
+			{
+				stamina->Drain(
+					stamina->dashJumpDrainPerSecond * deltaTime
+				);
+			}
 		}
 		//ボタンを離したとき
 		else if(isJumpReleased) {
@@ -1812,6 +1816,8 @@ void PlayerController::HandleJump(float deltaTime)
 				(1.f - minJumpReleaseMultiplier) * holdRatio;
 
 			velocity.y *= releaseMultiplier;
+
+			isDashJumpHolding = false;
 
 			rb->SetVelocity(velocity);
 

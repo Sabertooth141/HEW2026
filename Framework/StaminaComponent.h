@@ -127,7 +127,8 @@ public:
     float minimumDashStamina = 20.f;
     float wallKickCost = 15.f;
     float slideCost = 20.f;
-    float dashJumpCost = 10.f;
+    // ダッシュ中ジャンプの追加スタミナ消費量（毎秒）
+    float dashJumpDrainPerSecond = 20.f;
     float minimumActivationAmount = 10.f;
 
 private:
