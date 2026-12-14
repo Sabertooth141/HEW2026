@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include "ParticleEditorWindow.h"
 #include "RenderSystem.h"
 class PhysicsSystem;
 class GameObject;
@@ -165,4 +166,6 @@ private:
 	ObjectSnapshot inspectorEditStart;
 
 	void DrawStageAreas(Scene& scene, const Camera2D& camera);
+
+	ParticleEditorWindow particleEditor;
 };

@@ -24,9 +24,23 @@
 #include "StaminaComponent.h"
 #include "AccelerationDeviceComponent.h"
 #include "StageAreaComponent.h"
+#include "ParticleSystemComponent.h"
+#include "ParticleSystemManager.h"
 
 void RegisterPrefabs()
 {
+	// empty emitter. Pick the asset in the "Particle System" window (saved in the scene JSON).
+	// Also used by ParticleSystemComponent::SpawnOneShot.
+	PrefabRegistry::Instance().Register(ParticleSystemManager::emitterPrefabName, [](GameObject& object)
+	{
+		object.SetName("ParticleEmitter");
+
+		// no sprite; the scale is only the click area in the editor
+		object.GetTransform()->SetScale({ 32.f, 32.f, 1.f });
+
+		object.AddComponent<ParticleSystemComponent>("");
+	});
+
 	//ステージ画像とカメラ範囲を持つエリア
 	PrefabRegistry::Instance().Register("stage_area", [](GameObject& object)
 	{

@@ -7,6 +7,7 @@
 #include "DebugRenderer.h"
 #include "EditorUI.h"
 #include "LightCBuffer.h"
+#include "ParticleSystemManager.h"
 #include "PhysicsSystem.h"
 #include "RenderSystem.h"
 #include "ScriptSystem.h"
@@ -54,6 +55,7 @@ private:
 	AnimationSystem animationSystem;
 	RenderSystem renderSystem;
 	PhysicsSystem physicsSystem;
+	ParticleSystemManager particleSystem;
 	Camera2D camera;
 
 	SoundManager soundManager;

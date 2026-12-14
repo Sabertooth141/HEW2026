@@ -23,13 +23,15 @@ wnd(WIN_WIDTH, WIN_HEIGHT, L"DXPractice"),
 renderer(wnd.GetRenderer()), debugRenderer(renderer),
 textRenderer(renderer, L"Consolas", 18),
 renderSystem(RenderSystem(renderer)),
+particleSystem(renderer),
 gameContext{
 	renderer, physicsSystem, scriptSystem, animationSystem, renderSystem, camera,
-	wnd.keyboard, wnd.mouse,soundManager,wnd
+	wnd.keyboard, wnd.mouse,soundManager,wnd, particleSystem
 },
 sceneManager(gameContext)
 {
 	gameContext.sceneManager = &sceneManager;
+	renderSystem.SetParticleSystem(&particleSystem);
 }
 
 App::~App()
@@ -94,7 +96,8 @@ void App::Update(float deltaTime)
 	Scene* scene = sceneManager.GetCurrScene();
 	if (scene && !sceneManager.IsTransitioning())
 	{
-		if (editor.ShouldTick())
+		const bool isTicking = editor.ShouldTick();
+		if (isTicking)
 		{
 			scene->Update(deltaTime);
 			scene->OnUpdate(deltaTime);
@@ -103,6 +106,10 @@ void App::Update(float deltaTime)
 			scriptSystem.LateUpdate(deltaTime);
 			animationSystem.Update(deltaTime);
 		}
+
+		// after physics + LateUpdate so emitters and colliders are in their final place.
+		// While the game is stopped only emitters previewed in the editor run.
+		particleSystem.Update(deltaTime, physicsSystem, isTicking);
 		scene->FlushPending();
 	}
 	sceneManager.Update(deltaTime); // switch happens here

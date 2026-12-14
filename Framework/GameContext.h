@@ -12,6 +12,7 @@ class Mouse;
 class SceneManager;
 class SoundManager;
 class Window;
+class ParticleSystemManager;
 
 struct GlobalContext
 {
@@ -30,6 +31,7 @@ struct GameContext
     Mouse& mouse;
     SoundManager& soundManager;
     Window& window;
+    ParticleSystemManager& particleSys;
 
     Scene* gameScene = nullptr;
     SceneManager* sceneManager = nullptr;

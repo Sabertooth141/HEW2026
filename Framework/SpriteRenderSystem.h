@@ -4,6 +4,7 @@
 
 #include "AnimatorComponent.h"
 #include "MaterialComponent.h"
+#include "ParticleSystemManager.h"
 #include "Renderer.h"
 #include "SpriteRendererComponent.h"
 
@@ -22,7 +23,8 @@ public:
 		isDirty = true;
 	}
 
-	void Render(const ViewRect2D& view)
+	// particles (optional) get a chance to draw before each sprite, so they sort with sprites
+	void Render(const ViewRect2D& view, ParticleSystemManager* particles = nullptr)
 	{
 		SortIfDirty();
 
@@ -44,6 +46,12 @@ public:
 			{
 				++culledCount;
 				continue;
+			}
+
+			if (particles)
+			{
+				const SpriteRendererComponent* spriteRenderer = sprite->GetCurrAnimation().spriteRenderer.get();
+				particles->DrawBefore(spriteRenderer->layer, spriteRenderer->sortOrder);
 			}
 
 			sprite->Render();

@@ -152,6 +152,10 @@ void EditorUI::Draw(SceneManager& sceneManager, Camera2D& camera)
 {
 	if (!isVisible)
 	{
+		if (Scene* scene = sceneManager.GetCurrScene())
+		{
+			particleEditor.StopPreview(scene->GetParticles());
+		}
 		return;
 	}
 
@@ -179,6 +183,10 @@ void EditorUI::Draw(SceneManager& sceneManager, Camera2D& camera)
 	DrawDebug(scene->GetPhysics(), scene->GetRender());
 
 	DrawPrefabPalette(*scene, camera);
+
+	const DirectX::XMFLOAT2 camPos = camera.GetPosition();
+	particleEditor.Draw(*scene, scene->GetParticles(), selectedObject, IsEditMode(),
+		[camPos](const DirectX::XMFLOAT2 world) { return WorldToScreen(world, camPos, false); });
 	ImGui::EndDisabled();
 
 	DrawLayoutSave(sceneManager);
