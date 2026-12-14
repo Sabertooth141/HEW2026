@@ -72,7 +72,16 @@ void PlayerController::Awake()
 	speedBoost = owner->GetComponent<SpeedBoostComponent>();
 	//スタミナ
 	stamina = owner->GetComponent<StaminaComponent>();
+	//particle
+	particle = owner->GetComponent<ParticleSystemComponent>();
+
+	if (particle)
+	{
+		particle->SetAsset("aaa");
+		particle->Stop();
+	}
 }
+
 bool PlayerController::IsFacingRight() const
 {
 	return isFacingRight;
@@ -136,10 +145,10 @@ void PlayerController::Update(float deltaTime)
 	}
 	invulnerabilityTimer = std::max(0.f, invulnerabilityTimer - deltaTime);
 	auto* retryTransition =
-		owner->GetComponent<RetryTransitionComponent>();//リトライ演出を管理するコンポーネントを取得
+		owner->GetComponent<RetryTransitionComponent>(); //リトライ演出を管理するコンポーネントを取得
 
 	// StageBackground8の下端を越えたら、開始位置へ戻す。
-// StageBackground8の中心Yが-1080、高さが1080なので下端は-1620。
+	// StageBackground8の中心Yが-1080、高さが1080なので下端は-1620。
 	constexpr float stageBackground8BottomY = -1620.0f;
 
 	if (!IsDead() &&
@@ -159,17 +168,17 @@ void PlayerController::Update(float deltaTime)
 	//死亡中はspace入力を待つ
 	if (IsDead())
 	{
-		if (speedBoost != nullptr)//加速リセット
+		if (speedBoost != nullptr) //加速リセット
 		{
 			speedBoost->ResetBoost();
 		}
 
-		if (rb != nullptr)//プレイヤーが動かないように
+		if (rb != nullptr) //プレイヤーが動かないように
 		{
-			rb->SetVelocity({ 0.0f,0.0f });
+			rb->SetVelocity({0.0f, 0.0f});
 		}
 
-		if (retryTransition != nullptr &&//復活
+		if (retryTransition != nullptr && //復活
 			!retryTransition->IsRunning() &&
 			keyboard != nullptr &&
 			keyboard->KeyIsTriggered(' '))
@@ -185,7 +194,7 @@ void PlayerController::Update(float deltaTime)
 	{
 		if (rb != nullptr)
 		{
-			rb->SetVelocity({ 0.0f,0.0f });
+			rb->SetVelocity({0.0f, 0.0f});
 		}
 
 		return;
@@ -195,6 +204,11 @@ void PlayerController::Update(float deltaTime)
 	if (keyboard != nullptr && stamina != nullptr &&
 		keyboard->KeyIsTriggered('J'))
 	{
+		DirectX::XMFLOAT2 pos = {owner->GetTransform()->GetPosition().x, owner->GetTransform()->GetPosition().y};
+		if (particle)
+		{
+			particle->Emit(50);
+		}
 		stamina->Drain(25.0f);
 	}
 
@@ -236,11 +250,9 @@ void PlayerController::Update(float deltaTime)
 	}
 
 
+	HandleInput(); //キー入力取得
 
-
-	HandleInput();//キー入力取得
-
-	HandleDash();//ダッシュの入力
+	HandleDash(); //ダッシュの入力
 	// スタミナがなくなったらダッシュを終了する
 	if (isDashing && stamina != nullptr &&
 		stamina->IsDashDepleted())
@@ -278,7 +290,7 @@ void PlayerController::Update(float deltaTime)
 		playTimer += deltaTime;
 		return;
 	}
-	HandleSlideInput();//スライドの入力
+	HandleSlideInput(); //スライドの入力
 
 	// 天井にぶつかって滞空している間は急降下できない
 	if (ceilingHangTimer <= 0.f)
@@ -286,7 +298,7 @@ void PlayerController::Update(float deltaTime)
 		HandleDive();
 	}
 
-	HandleMovement(deltaTime);//地面や壁の状態で移動方法を決める
+	HandleMovement(deltaTime); //地面や壁の状態で移動方法を決める
 
 	// 今のフレームで天井にぶつかった場合も、ジャンプを処理しない
 	if (isCeilingKnockback)
@@ -310,8 +322,6 @@ void PlayerController::Update(float deltaTime)
 	HandleAnimation();
 
 
-
-
 	// 接地中に横方向へ実際に移動している場合だけ、歩行音を鳴らす
 	if (playerAudio != nullptr && rb != nullptr)
 	{
@@ -324,7 +334,6 @@ void PlayerController::Update(float deltaTime)
 	}
 
 	playTimer += deltaTime;
-	
 }
 
 
@@ -428,8 +437,8 @@ void PlayerController::HandleSlideInput()
 	}
 
 	if (!(keyboard->KeyIsTriggered('X') ||
-		keyboard->KeyIsTriggered('S') ||
-		keyboard->KeyIsTriggered(VK_DOWN)) ||
+			keyboard->KeyIsTriggered('S') ||
+			keyboard->KeyIsTriggered(VK_DOWN)) ||
 		isSliding || !isDashing || !isGrounded || isDead)
 	{
 		return;
@@ -441,20 +450,20 @@ void PlayerController::HandleSlideInput()
 	isSliding = true;
 	slideTimer = slideDuration;
 
-// ダッシュの進行方向を引き継ぐ
-slideDirection = dashDirection;
+	// ダッシュの進行方向を引き継ぐ
+	slideDirection = dashDirection;
 
-// 加速込みのダッシュ速度を取得
-float currentDashSpeed = moveSpeed;
+	// 加速込みのダッシュ速度を取得
+	float currentDashSpeed = moveSpeed;
 
-if (speedBoost != nullptr)
-{
-    currentDashSpeed = speedBoost->GetMoveSpeed(moveSpeed);
-}
-//スライドの倍率
-slideMoveSpeed =
-currentDashSpeed * dashSpeedMultiplier *
-1.4f * slideSpeedMultiplier;
+	if (speedBoost != nullptr)
+	{
+		currentDashSpeed = speedBoost->GetMoveSpeed(moveSpeed);
+	}
+	//スライドの倍率
+	slideMoveSpeed =
+		currentDashSpeed * dashSpeedMultiplier *
+		1.4f * slideSpeedMultiplier;
 
 	// 当たり判定を縦に縮める
 	const float slideHalfHeight = slideColliderHeight * 0.5f;
@@ -462,14 +471,14 @@ currentDashSpeed * dashSpeedMultiplier *
 	playerCollider->SetHalfExtents({
 		normalColliderHalfExtents.x,
 		slideHalfHeight
-		});
+	});
 
 	// 当たり判定の下端を維持する
 	playerCollider->SetOffset({
 		normalColliderOffset.x,
 		normalColliderOffset.y -
-			(normalColliderHalfExtents.y - slideHalfHeight)
-		});
+		(normalColliderHalfExtents.y - slideHalfHeight)
+	});
 }
 
 // スライド中の移動
@@ -510,7 +519,6 @@ void PlayerController::HandleSlideMovement(float deltaTime)
 
 	rb->SetVelocity(velocity);
 }
-
 
 
 // 通常の当たり判定に戻せる空間があるか確認する
@@ -637,9 +645,9 @@ void PlayerController::HandleMovement(float deltaTime)
 
 	// 天井に接触しているか確認
 	bool isTouchingCeiling = false;
-	bool isTouchingWall = false;//壁との接触
+	bool isTouchingWall = false; //壁との接触
 
-	DirectX::XMFLOAT2 wallNormal = { 0.f, 0.f };//壁の法線
+	DirectX::XMFLOAT2 wallNormal = {0.f, 0.f}; //壁の法線
 
 	auto* playerCollider = owner->GetComponent<BoxCollider2D>();
 
@@ -669,23 +677,23 @@ void PlayerController::HandleMovement(float deltaTime)
 		hasWallTop = false;
 	}
 
-	for (const auto& contact : groundContacts)//接触中の地形を調べる
+	for (const auto& contact : groundContacts) //接触中の地形を調べる
 
 
 	{
-		const DirectX::XMFLOAT2 normal = contact.second;//接触面の法線
+		const DirectX::XMFLOAT2 normal = contact.second; //接触面の法線
 
-		if (normal.y < -0.5f)//天井接触
+		if (normal.y < -0.5f) //天井接触
 		{
 			isTouchingCeiling = true;
 		}
 
-		if (std::abs(normal.x) > 0.5f)//壁に接しているか
+		if (std::abs(normal.x) > 0.5f) //壁に接しているか
 		{
-			isTouchingWall = true;		
+			isTouchingWall = true;
 			wallNormal = normal;
 
-			const GameObject* wall = contact.first;//壁の上橋到達で、足場でいどう
+			const GameObject* wall = contact.first; //壁の上橋到達で、足場でいどう
 			const auto* wallCollider =
 				wall->GetComponent<BoxCollider2D>();
 			if (wallCollider != nullptr)
@@ -728,7 +736,7 @@ void PlayerController::HandleMovement(float deltaTime)
 					groundCollider->GetWorldAABB();
 
 				const float distance =
-					std::abs(playerAABB.min.y - groundAABB.max.y);//プレイヤーの足元と足場の上面との距離を計算
+					std::abs(playerAABB.min.y - groundAABB.max.y); //プレイヤーの足元と足場の上面との距離を計算
 
 				if (distance < 8.f)
 				{
@@ -768,10 +776,10 @@ void PlayerController::HandleMovement(float deltaTime)
 		);
 
 	// Spaceキーを押しながら、壁に向かっているか確認する
-	const bool isWallClimbInput =//isWallClombInputで壁のぼり出来る条件が揃ってるかみてる
+	const bool isWallClimbInput = //isWallClombInputで壁のぼり出来る条件が揃ってるかみてる
 		hasWallClimbAbility &&
 		keyboard != nullptr &&
-		keyboard->KeyIsPressed(' ') &&//キー入力され続けてるか確認してる
+		keyboard->KeyIsPressed(' ') && //キー入力され続けてるか確認してる
 		isTouchingWall &&
 		wallClimbDirection != 0.f &&
 		!isMovingAwayFromWall;
@@ -796,7 +804,7 @@ void PlayerController::HandleMovement(float deltaTime)
 			rb->SetVelocity({
 				wallNormal.x * 250.f,
 				0.f
-				});
+			});
 		}
 		else if (hasHitCeilingFromBelow)
 		{
@@ -818,11 +826,7 @@ void PlayerController::HandleMovement(float deltaTime)
 
 	wasTouchingCeiling = isTouchingCeiling;
 
-	
 
-
-
-	
 	// 地形に沿った移動へ切り替える
 	const bool useSurfaceMovement =
 		isAutoWallClimbing ||
@@ -833,14 +837,14 @@ void PlayerController::HandleMovement(float deltaTime)
 				(
 					isWallClimbInput &&
 					!isTouchingCeiling
-					)
 				)
-			);
+			)
+		);
 
 	if (isLedgeGraceRunning)
 	{
 		// 飛び出した方向への入力がなくなったら落下開始
-		if (inputX != ledgeGraceDirection)//ledgeGraceDirectionは飛び出した時の方向
+		if (inputX != ledgeGraceDirection) //ledgeGraceDirectionは飛び出した時の方向
 		{
 			isLedgeGraceRunning = false;
 			rb->SetGravity(normalGravity);
@@ -848,12 +852,12 @@ void PlayerController::HandleMovement(float deltaTime)
 			//コヨーテタイムを開始
 			coyoteTimer = coyoteTime;
 		}
-		else//方向が変わっていない場合
+		else //方向が変わっていない場合
 		{
 			const auto position = owner->GetTransform()->GetPosition();
 
 			//前回から移動した距離を加算
-			ledgeGraceDistanceTravelled +=//ledgeGraceDistanceTravelledは飛び出してから移動した距離
+			ledgeGraceDistanceTravelled += //ledgeGraceDistanceTravelledは飛び出してから移動した距離
 				std::abs(position.x - ledgeGracePreviousX);
 
 			ledgeGracePreviousX = position.x;
@@ -894,7 +898,7 @@ void PlayerController::HandleMovement(float deltaTime)
 				rb->SetVelocity({
 					moveDirection * currentSpeed,
 					0.f
-					});
+				});
 
 				return;
 			}
@@ -919,11 +923,11 @@ void PlayerController::HandleMovement(float deltaTime)
 
 	switch (movementMode)
 	{
-	case MovementMode::Normal://通常移動
+	case MovementMode::Normal: //通常移動
 		HandleNormalMovement(deltaTime);
 		break;
 
-	case MovementMode::Loop://地形に沿った移動
+	case MovementMode::Loop: //地形に沿った移動
 		HandleLoopMovement(deltaTime);
 		break;
 	}
@@ -965,12 +969,12 @@ void PlayerController::HandleLoopMovement(float deltaTime)
 		rb->SetVelocity({
 			moveDirection * currentSpeed,
 			0.f
-			});
+		});
 
 		return;
 	}
 
-	if (!isTouchingGround)//地形にぶつかってないと地形に沿った移動はしない
+	if (!isTouchingGround) //地形にぶつかってないと地形に沿った移動はしない
 	{
 		return;
 	}
@@ -978,13 +982,12 @@ void PlayerController::HandleLoopMovement(float deltaTime)
 	// 入力がない場合は移動を停止する
 	if (moveDirection == 0.f)
 	{
-		rb->SetVelocity({ 0.f, 0.f });
+		rb->SetVelocity({0.f, 0.f});
 		return;
 	}
 
 	// 現在の進行方向に適した地形の法線を選ぶ
 	const DirectX::XMFLOAT2 normal = SelectSurfaceNormal();
-
 
 
 	if (normal.x == 0.f && normal.y == 0.f)
@@ -1031,7 +1034,7 @@ void PlayerController::HandleLoopMovement(float deltaTime)
 	rb->SetVelocity({
 		tangent.x * currentSpeed,
 		tangent.y * currentSpeed
-		});
+	});
 }
 
 
@@ -1051,24 +1054,24 @@ DirectX::XMFLOAT2 PlayerController::SelectSurfaceNormal() const
 
 	if (groundContacts.empty() || moveDirection == 0.f)
 	{
-		return { 0.f, 0.f };
+		return {0.f, 0.f};
 	}
 
 	auto* playerCollider = owner->GetComponent<BoxCollider2D>();
 
 	if (playerCollider == nullptr)
 	{
-		return { 0.f, 0.f };
+		return {0.f, 0.f};
 	}
 
-	const AABB playerAABB = playerCollider->GetWorldAABB();//現在のプレイヤーの当たり判定の範囲を取得
+	const AABB playerAABB = playerCollider->GetWorldAABB(); //現在のプレイヤーの当たり判定の範囲を取得
 
 
 	// 進行方向にある壁を探す
 	for (const auto& contact : groundContacts)
 	{
-		const GameObject* ground = contact.first;// 接触している地形のオブジェクトを取得
-		const DirectX::XMFLOAT2 normal = contact.second;// 接触している地形の法線を取得
+		const GameObject* ground = contact.first; // 接触している地形のオブジェクトを取得
+		const DirectX::XMFLOAT2 normal = contact.second; // 接触している地形の法線を取得
 
 		if (ground == nullptr || std::abs(normal.x) < 0.5f)
 		{
@@ -1103,7 +1106,7 @@ DirectX::XMFLOAT2 PlayerController::SelectSurfaceNormal() const
 	}
 
 	// 壁の上端を越えたら、上面を選ぶ
-	DirectX::XMFLOAT2 bestNormal = { 0.f, 0.f };
+	DirectX::XMFLOAT2 bestNormal = {0.f, 0.f};
 	float bestDistance = 1000000.f;
 
 	for (const auto& contact : groundContacts)
@@ -1209,7 +1212,7 @@ void PlayerController::HandleNormalMovement(float deltaTime)
 	rb->SetVelocity({
 		newVelocityX,
 		rb->GetVelocity().y
-		});
+	});
 
 	// 地上のダッシュ中だけ方向を変更できる
 	if (isDashing && isGrounded && inputX != 0.f)
@@ -1298,7 +1301,6 @@ void PlayerController::HandleAnimation()
 
 void PlayerController::OnCollisionEnter2D(const GameObject& other)
 {
-
 	// 針に上から落ちてきた場合だけ死亡
 	if (other.GetTag() == ObjectTag::SPIKE)
 	{
@@ -1317,7 +1319,7 @@ void PlayerController::OnCollisionEnter2D(const GameObject& other)
 				spikeTransform->GetRotation().z;
 
 			// 180度回転しているか
-	// GetRotation() はラジアンなので、そのままcosで判定する
+			// GetRotation() はラジアンなので、そのままcosで判定する
 			const bool upsideDown = std::cos(spikeRotation) < 0.f;
 
 			const float spikeTop = spikeAABB.max.y;
@@ -1369,13 +1371,11 @@ void PlayerController::OnCollisionEnter2D(const GameObject& other)
 					stamina->StopDash();
 				}
 
-				rb->SetVelocity({ 0.f, 0.f });
+				rb->SetVelocity({0.f, 0.f});
 			}
-
 		}
 		return;
 	}
-
 }
 
 void PlayerController::OnCollisionEnter2D(
@@ -1425,7 +1425,6 @@ void PlayerController::OnCollisionEnter2D(
 
 		// 接触した壁の向きを記録
 		autoWallClimbWallNormalX = normal.x;
-
 	}
 
 	// スライド中に壁へぶつかったらスライドを終了する
@@ -1584,6 +1583,7 @@ void PlayerController::SetCheckpoint(
 	// 復帰時に使う座標を保存する。
 	lastCheckpointPosition = position;
 }
+
 void PlayerController::RespawnAtCheckPoint()
 {
 	if (isSliding)
@@ -1603,7 +1603,7 @@ void PlayerController::RespawnAtCheckPoint()
 	if (rb != nullptr)
 	{
 		rb->SetGravity(normalGravity);
-		rb->SetVelocity({ 0.0f, 0.0f });
+		rb->SetVelocity({0.0f, 0.0f});
 		rb->SetAngularVel(0.f);
 		rb->Wake();
 	}
@@ -1653,7 +1653,7 @@ void PlayerController::RespawnAtInitialPosition()
 	if (rb != nullptr)
 	{
 		rb->SetGravity(normalGravity);
-		rb->SetVelocity({ 0.0f, 0.0f });
+		rb->SetVelocity({0.0f, 0.0f});
 		rb->SetAngularVel(0.0f);
 		rb->Wake();
 	}
@@ -1675,7 +1675,7 @@ void PlayerController::RespawnAtInitialPosition()
 	isWallTopTransitioning = false;
 	hasWallTop = false;
 	coyoteTimer = 0.0f;
-	collisionNormal = { 0.0f, 0.0f };
+	collisionNormal = {0.0f, 0.0f};
 	movementMode = MovementMode::Normal;
 
 	// 落下によって加速が残らないようにする。
@@ -1742,8 +1742,8 @@ void PlayerController::HandleJump(float deltaTime)
 	// 通常のジャンプ、または空中走行中の追加ジャンプ
 	if ((coyoteTimer > 0.f || canAirRunJump) &&
 		(keyboard->KeyIsTriggered(' ') ||
-		keyboard->KeyIsTriggered('W') ||
-		keyboard->KeyIsTriggered(VK_UP)))
+			keyboard->KeyIsTriggered('W') ||
+			keyboard->KeyIsTriggered(VK_UP)))
 	{
 		{
 			isDashJumpHolding = isDashing;
@@ -1774,7 +1774,6 @@ void PlayerController::HandleJump(float deltaTime)
 			isGrounded = false;
 			coyoteTimer = 0.f;
 		}
-
 	}
 	const bool isJumpPressed = keyboard->KeyIsPressed(' ') ||
 		keyboard->KeyIsPressed('W') ||
@@ -1810,7 +1809,8 @@ void PlayerController::HandleJump(float deltaTime)
 			}
 		}
 		//ボタンを離したとき
-		else if(isJumpReleased) {
+		else if (isJumpReleased)
+		{
 			const float holdRatio = std::clamp(jumpHoldTimer / std::max(maxJumpHoldTime, 0.001f), 0.f, 1.f);
 			const float releaseMultiplier = minJumpReleaseMultiplier +
 				(1.f - minJumpReleaseMultiplier) * holdRatio;
@@ -1822,11 +1822,8 @@ void PlayerController::HandleJump(float deltaTime)
 			rb->SetVelocity(velocity);
 
 			isVariableJumpActive = false;
-
 		}
 	}
-		
-
 }
 
 void PlayerController::OnCollisionStay2D(const GameObject& other)
@@ -1858,7 +1855,6 @@ void PlayerController::OnCollisionStay2D(
 	};
 
 
-
 	groundContacts[&other] = normal;
 	collisionNormal = normal;
 	isTouchingGround = !groundContacts.empty();
@@ -1878,6 +1874,7 @@ void PlayerController::OnCollisionStay2D(
 		ledgeGraceDistanceTravelled = 0.f;
 	}
 }
+
 void PlayerController::OnCollisionExit2D(const GameObject& other)
 {
 	if (other.GetTag() == ObjectTag::GROUND ||
@@ -1909,7 +1906,7 @@ void PlayerController::OnCollisionExit2D(const GameObject& other)
 		}
 		else
 		{
-			collisionNormal = { 0.f, 0.f };
+			collisionNormal = {0.f, 0.f};
 		}
 
 
@@ -1952,11 +1949,8 @@ void PlayerController::OnCollisionExit2D(const GameObject& other)
 				hasUsedAirRunJump = false;
 			}
 		}
-
 	}
 }
-
-
 
 
 void PlayerController::Respawn()
@@ -1965,7 +1959,7 @@ void PlayerController::Respawn()
 
 	if (rb != nullptr)
 	{
-		rb->SetVelocity({ 0.f, 0.f });
+		rb->SetVelocity({0.f, 0.f});
 		rb->SetAngularVel(0.f);
 		rb->Wake();
 	}
@@ -2006,7 +2000,7 @@ void PlayerController::WarpToPosition(const DirectX::XMFLOAT3& position)
 	if (rb != nullptr)
 	{
 		rb->SetGravity(normalGravity);
-		rb->SetVelocity({ 0.0f,0.0f });
+		rb->SetVelocity({0.0f, 0.0f});
 		rb->SetAngularVel(0.0f);
 		rb->Wake();
 	}
@@ -2081,7 +2075,7 @@ void PlayerController::HandleAutoWallClimb(float deltaTime)
 		rb->SetVelocity({
 			kickDirection * WalllockedPower * std::cos(angleRadians),
 			WalllockedPower * std::sin(angleRadians)
-			});
+		});
 
 		// 空中状態にする
 		isGrounded = false;
@@ -2143,7 +2137,7 @@ void PlayerController::HandleAutoWallClimb(float deltaTime)
 		}
 
 		rb->SetGravity(normalGravity);
-		rb->SetVelocity({ 0.f, 0.f });
+		rb->SetVelocity({0.f, 0.f});
 		return;
 	}
 	// スタミナがなくなったら壁登り終了
@@ -2165,6 +2159,7 @@ void PlayerController::HandleAutoWallClimb(float deltaTime)
 	// 重力を無効にする
 	rb->SetGravity(0.f);
 }
+
 //チェックポイントや加速装置に触れたとき
 void PlayerController::RecoverStamina()
 {

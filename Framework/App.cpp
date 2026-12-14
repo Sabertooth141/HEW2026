@@ -157,8 +157,9 @@ void App::Draw(float deltaTime)
 			}
 		}
 	}
-
-	renderer.Set2DViewRange(useGameplayZoom ? gameplayViewRange : 1.0f);
+	const float viewRange = useGameplayZoom ? gameplayViewRange : 1.f;
+	renderer.Set2DViewRange(viewRange);
+	editor.SetViewRange(viewRange);
 
 	renderer.SetView(camera.GetView());
 	renderer.Set2DMode();

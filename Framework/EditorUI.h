@@ -46,6 +46,11 @@ public:
 		return mode == Mode::EDIT;
 	}
 
+	void SetViewRange(const float inViewRange)
+	{
+		viewRange = inViewRange;
+	}
+
 private:
 	// Undo/Redo 用に保存するオブジェクトの状態
 	struct ObjectSnapshot
@@ -131,6 +136,8 @@ private:
 private:
 	bool isVisible = false;
 	bool isPaused = false;
+
+	float viewRange = 1.f;
 
 	bool stepRequested = false;
 

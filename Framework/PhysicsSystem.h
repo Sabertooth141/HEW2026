@@ -19,11 +19,13 @@ public:
 		// counts
 		int bodies = 0;
 		int gridCells = 0;
-		int maxPerCell = 0;      // most bodies sharing one cell
-		int rawPairChecks = 0;   // i/j iterations before dedup (the n^2 part)
-		int candidatePairs = 0;  // after dedup
-		int contacts = 0;        // pairs that really touched and became constraints
-		int overlaps = 0;        // touching pairs including triggers
+		int staticCells = 0;
+		int staticRebuilds = 0;
+		int maxPerCell = 0; // most bodies sharing one cell
+		int rawPairChecks = 0; // i/j iterations before dedup (the n^2 part)
+		int candidatePairs = 0; // after dedup
+		int contacts = 0; // pairs that really touched and became constraints
+		int overlaps = 0; // touching pairs including triggers
 
 		// time of the last step, in milliseconds
 		float integrateMs = 0.f;
@@ -91,7 +93,7 @@ private:
 		GameObject* gameObject = nullptr;
 
 		// 移動前の位置を保存する
-		DirectX::XMFLOAT3 previousPosition = { 0.f, 0.f, 0.f };
+		DirectX::XMFLOAT3 previousPosition = {0.f, 0.f, 0.f};
 	};
 
 	// grid
@@ -181,12 +183,16 @@ private:
 
 	void IntegrateForces(float deltaTime);
 	void RebuildGrid();
+	bool RefreshStaticStates();
+	void RebuildStaticGrid();
 	std::vector<EntryPair> GenerateCandidatePairs();
+
 	void ProcessPairs(const std::vector<EntryPair>& candidates);
 
 	void BuildConstraint(Entry* entryA, Entry* entryB, const CollisionManifold& manifold);
 	void SolveVelocityConstraint(ContactConstraint& constraint) const;
 	void CorrectPositions(const ContactConstraint& constraint) const;
+	Entry& GetOrCreate(GameObject* object);
 
 	// helpers
 
@@ -196,13 +202,26 @@ private:
 	static ColliderPair MakeCanonicalColliderPair(GameObject* a, GameObject* b);
 
 private:
-	Entry& GetOrCreate(GameObject* object);
-
-private:
 	std::vector<Entry> entries;
 
+	// moving bodies only, rebuilt every step (only a handful of entries)
 	std::unordered_map<CellCoord, std::vector<Entry*>, CellCoordHash> grid;
 	float cellSize = 64.f;
+
+	// static bodies, kept between steps. Holds indices into entries, not Entry*,
+	// and is rebuilt whenever entries is added to / erased from (indices shift)
+	// or a static body's AABB / active / static flag changes.
+	std::unordered_map<CellCoord, std::vector<uint32_t>, CellCoordHash> staticGrid;
+
+	// what each entry looked like when staticGrid was built, to detect changes
+	struct StaticState
+	{
+		bool isInStaticGrid = false;
+		AABB box = {};
+	};
+
+	std::vector<StaticState> staticStates;
+	bool isStaticGridDirty = true;
 
 	std::unordered_set<ColliderPair, ColliderPairHash> currentOverlaps;
 	std::unordered_set<ColliderPair, ColliderPairHash> previousOverlaps;

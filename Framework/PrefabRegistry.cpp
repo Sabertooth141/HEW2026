@@ -130,6 +130,7 @@ void RegisterPrefabs()
 		object.AddComponent<PlayerAudioComponent>();
 
 		// script
+		object.AddComponent<ParticleSystemComponent>();
 		auto& controller = object.AddComponent<PlayerController>();
 		controller.SetInput(object.GetContext().keyboard, object.GetContext().mouse);
 		object.AddComponent<CameraController>();
