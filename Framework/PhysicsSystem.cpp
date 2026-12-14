@@ -27,6 +27,35 @@ void PhysicsSystem::Register(Rigidbody2DComponent* rigidbody, Collider2D* collid
 	entries.emplace_back(rigidbody, collider, gameObject);
 }
 
+void PhysicsSystem::QueryColliders(const AABB& region, std::vector<ColliderSnapshot>& out) const
+{
+	// a linear pass is fine here: it runs once per frame for all particle systems
+	// together, and the body count is small next to the particle count
+	for (const Entry& entry : entries)
+	{
+		if (!entry.collider || !entry.collider->IsColliderActive() ||
+			entry.collider->GetType() != ColliderType::Box)
+		{
+			continue;
+		}
+
+		const AABB box = entry.collider->GetWorldAABB();
+		if (!box.IsOverlap(region))
+		{
+			continue;
+		}
+
+		const auto* boxCollider = static_cast<const BoxCollider2D*>(entry.collider);
+		out.push_back({
+			.obb = boxCollider->GetWorldOBB(),
+			.aabb = box,
+			.gameObject = entry.gameObject,
+			.tag = entry.gameObject->GetTag(),
+			.isTrigger = entry.collider->IsTrigger()
+			});
+	}
+}
+
 void PhysicsSystem::AttachRBToEntry(GameObject* object, Rigidbody2DComponent* rb)
 {
 	Entry& entry = GetOrCreate(object);

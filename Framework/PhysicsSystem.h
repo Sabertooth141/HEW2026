@@ -4,7 +4,9 @@
 #include <unordered_set>
 #include <vector>
 
+#include "BoxCollider2D.h"
 #include "Collider2D.h"
+#include "ObjectTags.h"
 #include "Rigidbody2DComponent.h"
 
 class GameObject;
@@ -33,7 +35,21 @@ public:
 		float totalMs = 0.f;
 	};
 
+	// read-only copy of one collider, for systems that only need to test against
+	// the world (particles) without becoming physics bodies themselves
+	struct ColliderSnapshot
+	{
+		OBB obb;
+		AABB aabb;
+		const GameObject* gameObject = nullptr;
+		ObjectTag tag = ObjectTag::DEFAULT;
+		bool isTrigger = false;
+	};
+
 	void Register(Rigidbody2DComponent* rigidbody, Collider2D* collider, GameObject* gameObject);
+
+	// appends every active box collider whose AABB overlaps region
+	void QueryColliders(const AABB& region, std::vector<ColliderSnapshot>& out) const;
 
 	void AttachRBToEntry(GameObject* object, Rigidbody2DComponent* rb);
 	void AttachColliderToEntry(GameObject* object, Collider2D* col);
