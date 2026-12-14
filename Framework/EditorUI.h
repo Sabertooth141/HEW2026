@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include "ParticleEditorWindow.h"
 #include "RenderSystem.h"
 class PhysicsSystem;
 class GameObject;
@@ -43,6 +44,11 @@ public:
 	bool IsEditMode() const
 	{
 		return mode == Mode::EDIT;
+	}
+
+	void SetViewRange(const float inViewRange)
+	{
+		viewRange = inViewRange;
 	}
 
 private:
@@ -131,6 +137,8 @@ private:
 	bool isVisible = false;
 	bool isPaused = false;
 
+	float viewRange = 1.f;
+
 	bool stepRequested = false;
 
 	Scene* lastScene = nullptr;
@@ -165,4 +173,6 @@ private:
 	ObjectSnapshot inspectorEditStart;
 
 	void DrawStageAreas(Scene& scene, const Camera2D& camera);
+
+	ParticleEditorWindow particleEditor;
 };

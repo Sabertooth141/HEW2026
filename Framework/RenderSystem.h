@@ -1,5 +1,6 @@
 #pragma once
 #include "Renderer.h"
+#include "ParticleSystemManager.h"
 #include "SpriteRenderSystem.h"
 
 class RenderSystem
@@ -22,6 +23,12 @@ public:
 	void Render()
 	{
 		Render2DPass();
+	}
+
+	// particles are drawn between sprites by RenderLayer / sortOrder
+	void SetParticleSystem(ParticleSystemManager* inParticles)
+	{
+		particles = inParticles;
 	}
 
 	void SetCullingEnabled(const bool inEnabled)
@@ -49,10 +56,23 @@ private:
 	{
 		renderer.Set2DMode();
 
-		spriteSystem.Render(renderer.GetViewRect2D());
+		const ViewRect2D view = renderer.GetViewRect2D();
+		if (particles)
+		{
+			particles->PrepareRender(view);
+		}
+
+		spriteSystem.Render(view, particles);
+
+		// particles above every sprite (UI layer, or nothing else to sort against)
+		if (particles)
+		{
+			particles->DrawRemaining();
+		}
 	}
 
 private:
 	SpriteRenderSystem spriteSystem;
 	Renderer& renderer;
+	ParticleSystemManager* particles = nullptr;
 };

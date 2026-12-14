@@ -17,6 +17,7 @@
 #include "CameraController.h"
 #include "CheckpointComponent.h"
 #include "AccelerationDeviceComponent.h"
+#include "ParticleSystemComponent.h"
 
 namespace
 {
@@ -279,6 +280,15 @@ playerSettings["maxFallSpeed"] = Round3(player->maxFallSpeed);
 			settings["staminaRecoveryEnabled"] =device->IsStaminaRecoveryEnabled();
 
 			entry["accelerationDeviceSettings"] =std::move(settings);
+		}
+
+		// only the asset name: every particle setting lives in assets/particles/<asset>.json
+		if (const ParticleSystemComponent* particleSystem = obj.GetComponent<ParticleSystemComponent>())
+		{
+			nlohmann::ordered_json settings;
+			settings["asset"] = particleSystem->GetAssetName();
+
+			entry["particleSettings"] = std::move(settings);
 		}
 
 		objects.push_back(std::move(entry));
@@ -882,6 +892,25 @@ SceneLayout::Result SceneLayout::Load(Scene& scene, const std::string& sceneName
 				{
 					device->SetStaminaRecoveryEnabled(recoveryIt->get<bool>());
 				}
+			}
+		}
+
+		// a Particle System can also be added in the editor to objects whose prefab has none
+		if (const auto particleIt = entry.find("particleSettings"); particleIt != entry.end() && particleIt->is_object())
+		{
+			std::string asset;
+			if (const auto assetIt = particleIt->find("asset"); assetIt != particleIt->end() && assetIt->is_string())
+			{
+				asset = assetIt->get<std::string>();
+			}
+
+			if (ParticleSystemComponent* particleSystem = obj->GetComponent<ParticleSystemComponent>())
+			{
+				particleSystem->SetAsset(asset);
+			}
+			else
+			{
+				obj->AddComponent<ParticleSystemComponent>(asset);
 			}
 		}
 

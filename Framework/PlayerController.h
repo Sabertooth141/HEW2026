@@ -5,6 +5,7 @@
 #include "SpeedBoostComponent.h"
 #include "StaminaComponent.h"
 
+class ParticleSystemComponent;
 class Rigidbody2DComponent;
 class AnimatorComponent;
 class PlayerAudioComponent;
@@ -229,6 +230,7 @@ private:
 	Rigidbody2DComponent* rb = nullptr;
 	AnimatorComponent* anim = nullptr;
 	PlayerAudioComponent* playerAudio = nullptr;
+	ParticleSystemComponent* particle = nullptr;
 
 	float normalGravity = 0.f;
 

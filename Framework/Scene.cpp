@@ -162,4 +162,5 @@ void Scene::UnregisterFromSys(GameObject* object)
 	}
 
 	context.renderSys.Unregister(object);
+	context.particleSys.Unregister(object);
 }

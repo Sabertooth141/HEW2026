@@ -13,6 +13,8 @@
 #include "RenderSystem.h"
 #include "GameContext.h"
 #include "ObjectTags.h"
+#include "ParticleSystemComponent.h"
+#include "ParticleSystemManager.h"
 
 class Rigidbody2DComponent;
 class PhysicsSystem;
@@ -58,6 +60,10 @@ public:
 		else if constexpr (std::is_base_of_v<Collider2D, T>)
 		{
 			physicsSystem->AttachColliderToEntry(this, &ref);
+		}
+		else if constexpr (std::is_base_of_v<ParticleSystemComponent, T>)
+		{
+			context->particleSys.Register(&ref);
 		}
 
 		components[typeid(T)] = std::move(comp);

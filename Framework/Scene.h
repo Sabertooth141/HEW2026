@@ -71,6 +71,11 @@ public:
 		return context.renderSys;
 	}
 
+	ParticleSystemManager& GetParticles() const
+	{
+		return context.particleSys;
+	}
+
 protected:
 	GameContext& context;
 

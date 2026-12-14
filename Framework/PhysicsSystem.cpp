@@ -25,6 +25,36 @@ void PhysicsSystem::Register(Rigidbody2DComponent* rigidbody, Collider2D* collid
 {
 	rigidbody->SetInertia(collider->ComputeInertia(rigidbody->GetMass()));
 	entries.emplace_back(rigidbody, collider, gameObject);
+	isStaticGridDirty = true;
+}
+
+void PhysicsSystem::QueryColliders(const AABB& region, std::vector<ColliderSnapshot>& out) const
+{
+	// a linear pass is fine here: it runs once per frame for all particle systems
+	// together, and the body count is small next to the particle count
+	for (const Entry& entry : entries)
+	{
+		if (!entry.collider || !entry.collider->IsColliderActive() ||
+			entry.collider->GetType() != ColliderType::Box)
+		{
+			continue;
+		}
+
+		const AABB box = entry.collider->GetWorldAABB();
+		if (!box.IsOverlap(region))
+		{
+			continue;
+		}
+
+		const auto* boxCollider = static_cast<const BoxCollider2D*>(entry.collider);
+		out.push_back({
+			.obb = boxCollider->GetWorldOBB(),
+			.aabb = box,
+			.gameObject = entry.gameObject,
+			.tag = entry.gameObject->GetTag(),
+			.isTrigger = entry.collider->IsTrigger()
+		});
+	}
 }
 
 void PhysicsSystem::AttachRBToEntry(GameObject* object, Rigidbody2DComponent* rb)
@@ -52,20 +82,21 @@ void PhysicsSystem::AttachColliderToEntry(GameObject* object, Collider2D* col)
 void PhysicsSystem::Unregister(GameObject* gameObject)
 {
 	std::erase_if(entries, [gameObject](const Entry& entry)
-		{
-			return entry.gameObject == gameObject;
-		});
+	{
+		return entry.gameObject == gameObject;
+	});
 
 	const auto matchesPair = [gameObject](const ColliderPair& pair)
-		{
-			return pair.a == gameObject || pair.b == gameObject;
-		};
+	{
+		return pair.a == gameObject || pair.b == gameObject;
+	};
 
 	std::erase_if(previousOverlaps, matchesPair);
 	std::erase_if(currentOverlaps, matchesPair);
 
 	// entries reallocated, so every Entry* the grid holds is now dangling
 	grid.clear();
+	isStaticGridDirty = true;
 	contacts.clear();
 }
 
@@ -153,6 +184,7 @@ void PhysicsSystem::Update(const float deltaTime)
 
 	debugStats.bodies = static_cast<int>(entries.size());
 	debugStats.gridCells = static_cast<int>(grid.size());
+	debugStats.staticCells = static_cast<int>(staticGrid.size());
 	debugStats.candidatePairs = static_cast<int>(candidatePairs.size());
 	debugStats.contacts = static_cast<int>(contacts.size());
 	debugStats.overlaps = static_cast<int>(currentOverlaps.size());
@@ -173,6 +205,13 @@ void PhysicsSystem::IntegrateForces(const float deltaTime)
 
 void PhysicsSystem::RebuildGrid()
 {
+	// static bodies: only when something about them changed
+	if (RefreshStaticStates())
+	{
+		RebuildStaticGrid();
+	}
+
+	// moving bodies: every step, but there are only a few
 	grid.clear();
 
 	for (Entry& entry : entries)
@@ -182,7 +221,7 @@ void PhysicsSystem::RebuildGrid()
 			continue;
 		}
 
-		if (!entry.collider->IsColliderActive())
+		if (!entry.collider->IsColliderActive() || entry.rigidbody->IsStatic())
 		{
 			continue;
 		}
@@ -196,10 +235,70 @@ void PhysicsSystem::RebuildGrid()
 		{
 			for (int cy = minCell.y; cy <= maxCell.y; cy++)
 			{
-				grid[CellCoord{ cx, cy }].push_back(&entry);
+				grid[CellCoord{cx, cy}].push_back(&entry);
 			}
 		}
 	}
+}
+
+bool PhysicsSystem::RefreshStaticStates()
+{
+	bool changed = isStaticGridDirty || staticStates.size() != entries.size();
+	staticStates.resize(entries.size());
+
+	for (size_t i = 0; i < entries.size(); i++)
+	{
+		const Entry& entry = entries[i];
+
+		StaticState now;
+		now.isInStaticGrid = entry.collider && entry.rigidbody && entry.rigidbody->IsStatic() && entry.collider->IsColliderActive();
+
+		if (now.isInStaticGrid)
+		{
+			now.box = entry.collider->GetWorldAABB();
+		}
+
+		const StaticState& before = staticStates[i];
+		if (!changed && (now.isInStaticGrid != before.isInStaticGrid ||
+			(now.isInStaticGrid &&
+				(now.box.min.x != before.box.min.x || now.box.min.y != before.box.min.y ||
+					now.box.max.x != before.box.max.x || now.box.max.y != before.box.max.y))))
+		{
+			changed = true;
+		}
+
+		staticStates[i] = now;
+	}
+
+	return changed;
+}
+
+void PhysicsSystem::RebuildStaticGrid()
+{
+	staticGrid.clear();
+
+	for (uint32_t i = 0; i < static_cast<uint32_t>(entries.size()); i++)
+	{
+		const StaticState& state = staticStates[i];
+		if (!state.isInStaticGrid)
+		{
+			continue;
+		}
+
+		const CellCoord minCell = GetCellCoord(state.box.min);
+		const CellCoord maxCell = GetCellCoord(state.box.max);
+
+		for (int cx = minCell.x; cx <= maxCell.x; cx++)
+		{
+			for (int cy = minCell.y; cy <= maxCell.y; cy++)
+			{
+				staticGrid[CellCoord{cx, cy}].push_back(i);
+			}
+		}
+	}
+
+	isStaticGridDirty = false;
+	debugStats.staticRebuilds += 1;
 }
 
 std::vector<PhysicsSystem::EntryPair> PhysicsSystem::GenerateCandidatePairs()
@@ -209,27 +308,37 @@ std::vector<PhysicsSystem::EntryPair> PhysicsSystem::GenerateCandidatePairs()
 	debugStats.rawPairChecks = 0;
 	debugStats.maxPerCell = 0;
 
+	// every cell a moving body touches: pair it with the other moving bodies there
+	// and with the static bodies in the same cell. Static-static pairs never come up,
+	// because static bodies are never walked on their own.
 	for (const auto& [cell, entriesInCell] : grid)
 	{
-		debugStats.maxPerCell = std::max(debugStats.maxPerCell, static_cast<int>(entriesInCell.size()));
+		const auto staticIt = staticGrid.find(cell);
+		const std::vector<uint32_t>* staticsInCell = staticIt != staticGrid.end() ? &staticIt->second : nullptr;
+
+		const int countInCell = static_cast<int>(entriesInCell.size()) +
+			(staticsInCell ? static_cast<int>(staticsInCell->size()) : 0);
+		debugStats.maxPerCell = std::max(debugStats.maxPerCell, countInCell);
 
 		for (size_t i = 0; i < entriesInCell.size(); i++)
 		{
+			Entry* a = entriesInCell[i];
+
+			// moving vs moving
 			for (size_t j = i + 1; j < entriesInCell.size(); j++)
 			{
 				debugStats.rawPairChecks += 1;
+				dedup.insert(MakeCanonicalEntryPair(a, entriesInCell[j]));
+			}
 
-				Entry* a = entriesInCell[i];
-				Entry* b = entriesInCell[j];
-
-				// a pair needs at least one body capable of moving
-				// 静止物体同士だけを衝突候補から除外する
-				if (a->rigidbody->IsStatic() &&
-					b->rigidbody->IsStatic())
+			// moving vs static
+			if (staticsInCell)
+			{
+				for (const uint32_t staticIndex : *staticsInCell)
 				{
-					continue;
+					debugStats.rawPairChecks += 1;
+					dedup.insert(MakeCanonicalEntryPair(a, &entries[staticIndex]));
 				}
-				dedup.insert(MakeCanonicalEntryPair(a, b));
 			}
 		}
 	}
@@ -278,11 +387,11 @@ void PhysicsSystem::ProcessPairs(const std::vector<EntryPair>& candidates)
 			// プレイヤーから壁に向かう法線を取得
 			DirectX::XMFLOAT2 playerToWallNormal =
 				aIsPlayer
-				? manifold->normal
-				: DirectX::XMFLOAT2{
-					-manifold->normal.x,
-					-manifold->normal.y
-			};
+					? manifold->normal
+					: DirectX::XMFLOAT2{
+						-manifold->normal.x,
+						-manifold->normal.y
+					};
 
 			// 横方向から壁にぶつかった場合だけ戻す
 			if (std::abs(playerToWallNormal.x) > 0.5f)
@@ -303,7 +412,6 @@ void PhysicsSystem::ProcessPairs(const std::vector<EntryPair>& candidates)
 		}
 
 
-
 		const bool aIsOneWay =
 			pair.a->gameObject->GetTag() == ObjectTag::ONE_WAY_PLATFORM;
 
@@ -318,11 +426,11 @@ void PhysicsSystem::ProcessPairs(const std::vector<EntryPair>& candidates)
 			// プレイヤーから足場に向かう法線を取得
 			DirectX::XMFLOAT2 playerToPlatformNormal =
 				aIsPlayer
-				? manifold->normal
-				: DirectX::XMFLOAT2{
-					-manifold->normal.x,
-					-manifold->normal.y
-			};
+					? manifold->normal
+					: DirectX::XMFLOAT2{
+						-manifold->normal.x,
+						-manifold->normal.y
+					};
 
 			const float velocityY = player->rigidbody->GetVelocity().y;
 
@@ -335,8 +443,6 @@ void PhysicsSystem::ProcessPairs(const std::vector<EntryPair>& candidates)
 
 		const ColliderPair colliderPair = MakeCanonicalColliderPair(pair.a->gameObject, pair.b->gameObject);
 		currentOverlaps.insert(colliderPair);
-
-
 
 
 		// event handling
@@ -458,7 +564,7 @@ void PhysicsSystem::BuildConstraint(Entry* entryA, Entry* entryB, const Collisio
 	const DirectX::XMFLOAT2 normal = manifold.normal;
 
 	// tangent is derived from the NORMAL, not from relative velocity.
-	const DirectX::XMFLOAT2 tangent = { -normal.y, normal.x };
+	const DirectX::XMFLOAT2 tangent = {-normal.y, normal.x};
 
 	float deepestApproach = 0.f;
 
@@ -466,8 +572,8 @@ void PhysicsSystem::BuildConstraint(Entry* entryA, Entry* entryB, const Collisio
 	{
 		const DirectX::XMFLOAT2 point = manifold.contacts[i];
 
-		constraint.rA[i] = { point.x - posA.x, point.y - posA.y };
-		constraint.rB[i] = { point.x - posB.x, point.y - posB.y };
+		constraint.rA[i] = {point.x - posA.x, point.y - posA.y};
+		constraint.rB[i] = {point.x - posB.x, point.y - posB.y};
 
 		// effective mass along the normal, including the angular term (r x n)^2 * invI
 		const float rACrossN = constraint.rA[i].x * normal.y - constraint.rA[i].y * normal.x;
@@ -506,7 +612,7 @@ void PhysicsSystem::SolveVelocityConstraint(ContactConstraint& constraint) const
 	Rigidbody2DComponent* b = constraint.b;
 
 	const DirectX::XMFLOAT2 normal = constraint.manifold.normal;
-	const DirectX::XMFLOAT2 tangent = { -normal.y, normal.x };
+	const DirectX::XMFLOAT2 tangent = {-normal.y, normal.x};
 
 	for (int i = 0; i < constraint.manifold.contactCount; i++)
 	{
@@ -524,8 +630,8 @@ void PhysicsSystem::SolveVelocityConstraint(ContactConstraint& constraint) const
 			constraint.normalImpulse[i] = std::max(oldImpulse + lambda, 0.f);
 			lambda = constraint.normalImpulse[i] - oldImpulse;
 
-			a->ApplyImpulse({ -normal.x * lambda, -normal.y * lambda }, constraint.rA[i]);
-			b->ApplyImpulse({ normal.x * lambda, normal.y * lambda }, constraint.rB[i]);
+			a->ApplyImpulse({-normal.x * lambda, -normal.y * lambda}, constraint.rA[i]);
+			b->ApplyImpulse({normal.x * lambda, normal.y * lambda}, constraint.rB[i]);
 		}
 
 		// --- friction impulse ---
@@ -544,8 +650,8 @@ void PhysicsSystem::SolveVelocityConstraint(ContactConstraint& constraint) const
 			constraint.tangentImpulse[i] = std::clamp(oldImpulse + lambda, -maxFriction, maxFriction);
 			lambda = constraint.tangentImpulse[i] - oldImpulse;
 
-			a->ApplyImpulse({ -tangent.x * lambda, -tangent.y * lambda }, constraint.rA[i]);
-			b->ApplyImpulse({ tangent.x * lambda, tangent.y * lambda }, constraint.rB[i]);
+			a->ApplyImpulse({-tangent.x * lambda, -tangent.y * lambda}, constraint.rA[i]);
+			b->ApplyImpulse({tangent.x * lambda, tangent.y * lambda}, constraint.rB[i]);
 		}
 	}
 }
@@ -577,13 +683,13 @@ void PhysicsSystem::CorrectPositions(const ContactConstraint& constraint) const
 		posA.x - normal.x * correction * a->GetInvMass(),
 		posA.y - normal.y * correction * a->GetInvMass(),
 		posA.z
-		});
+	});
 
 	b->GetTransformComp().SetPosition({
 		posB.x + normal.x * correction * b->GetInvMass(),
 		posB.y + normal.y * correction * b->GetInvMass(),
 		posB.z
-		});
+	});
 }
 
 PhysicsSystem::CellCoord PhysicsSystem::GetCellCoord(const DirectX::XMFLOAT2 worldPos) const
@@ -598,20 +704,20 @@ PhysicsSystem::EntryPair PhysicsSystem::MakeCanonicalEntryPair(Entry* a, Entry* 
 {
 	if (a < b)
 	{
-		return EntryPair{ .a = a, .b = b };
+		return EntryPair{.a = a, .b = b};
 	}
 
-	return EntryPair{ .a = b, .b = a };
+	return EntryPair{.a = b, .b = a};
 }
 
 PhysicsSystem::ColliderPair PhysicsSystem::MakeCanonicalColliderPair(GameObject* a, GameObject* b)
 {
 	if (a < b)
 	{
-		return ColliderPair{ .a = a, .b = b };
+		return ColliderPair{.a = a, .b = b};
 	}
 
-	return ColliderPair{ .a = b, .b = a };
+	return ColliderPair{.a = b, .b = a};
 }
 
 PhysicsSystem::Entry& PhysicsSystem::GetOrCreate(GameObject* object)
@@ -624,10 +730,10 @@ PhysicsSystem::Entry& PhysicsSystem::GetOrCreate(GameObject* object)
 		}
 	}
 
-	entries.push_back(Entry{ nullptr, nullptr, object });
+	entries.push_back(Entry{nullptr, nullptr, object});
 
 	// push_back may have reallocated, invalidating every Entry* in the grid
 	grid.clear();
-
+	isStaticGridDirty = true;
 	return entries.back();
 }
