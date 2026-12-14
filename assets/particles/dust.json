@@ -1,0 +1,113 @@
+{
+  "version": 1,
+  "main": {
+    "duration": 1.0,
+    "looping": true,
+    "prewarm": false,
+    "startDelay": 0.0,
+    "startLifetime": [0.6, 1.0],
+    "startSpeed": [60.0, 140.0],
+    "startSize": [14.0, 26.0],
+    "startRotation": [0.0, 360.0],
+    "startColor": [0.82, 0.76, 0.66, 0.85],
+    "startColor2": [1.0, 1.0, 1.0, 1.0],
+    "randomStartColor": false,
+    "gravityModifier": 0.35,
+    "simulationSpace": "World",
+    "simulationSpeed": 1.0,
+    "playOnAwake": true,
+    "maxParticles": 256,
+    "stopAction": "None",
+    "autoRandomSeed": true,
+    "randomSeed": 0
+  },
+  "emission": {
+    "enabled": true,
+    "rateOverTime": 18.0,
+    "rateOverDistance": 0.0,
+    "bursts": []
+  },
+  "shape": {
+    "enabled": true,
+    "type": "Cone",
+    "radius": 6.0,
+    "radiusThickness": 1.0,
+    "angle": 35.0,
+    "arc": 360.0,
+    "boxSize": [32.0, 32.0],
+    "rotation": 0.0,
+    "offset": [0.0, 0.0],
+    "randomizeDirection": 0.0
+  },
+  "inheritVelocity": {
+    "enabled": false,
+    "multiplier": 0.0
+  },
+  "velocityOverLifetime": {
+    "enabled": false,
+    "x": 0.0,
+    "y": 0.0
+  },
+  "limitVelocityOverLifetime": {
+    "enabled": true,
+    "speed": 1000.0,
+    "dampen": 0.5,
+    "drag": 1.5
+  },
+  "colorOverLifetime": {
+    "enabled": true,
+    "gradient": [
+      [0.0, 1.0, 1.0, 1.0, 0.0],
+      [0.15, 1.0, 1.0, 1.0, 1.0],
+      [1.0, 1.0, 1.0, 1.0, 0.0]
+    ]
+  },
+  "sizeOverLifetime": {
+    "enabled": true,
+    "curve": [[0.0, 0.6], [1.0, 1.3]]
+  },
+  "rotationOverLifetime": {
+    "enabled": true,
+    "angularVelocity": [-90.0, 90.0]
+  },
+  "erosionOverLifetime": {
+    "enabled": true,
+    "curve": [[0.0, 0.0], [0.4, 0.1], [1.0, 1.0]],
+    "edge": 0.2,
+    "noiseScale": 3.0
+  },
+  "collision": {
+    "enabled": true,
+    "mode": "Spread",
+    "collidesWith": 4294967293,
+    "collideWithTriggers": false,
+    "radiusScale": 0.3,
+    "bounce": 0.5,
+    "dampen": 0.2,
+    "lifetimeLoss": 0.0,
+    "minKillSpeed": 0.0,
+    "spreadAmount": 1.2,
+    "spreadTime": 0.25,
+    "spreadFriction": 5.0,
+    "contactLifetime": 0.35,
+    "contactFadeWidth": 6.0
+  },
+  "textureSheetAnimation": {
+    "enabled": false,
+    "tilesX": 1,
+    "tilesY": 1,
+    "mode": "OverLifetime",
+    "cycles": 1.0
+  },
+  "renderer": {
+    "texture": "",
+    "shape": "Circle",
+    "renderMode": "Billboard",
+    "edgeFade": 0.6,
+    "additive": 0.0,
+    "lengthScale": 1.0,
+    "speedScale": 0.02,
+    "layer": 10,
+    "sortOrder": 5
+  }
+}
